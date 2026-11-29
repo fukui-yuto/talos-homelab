@@ -14,6 +14,7 @@ winget で版を固定して入れた（2026-11-29）。公開から7日未満�
 | flux | `FluxCD.Flux` | 2.10.1 | |
 | sops | `SecretsOPerationS.SOPS` | 3.13.3 | |
 | age | `FiloSottile.age` | 1.3.2 | `age-keygen` も同梱 |
+| Rufus | `Rufus.Rufus` | 4.16 | ISO を USB に書く（DD イメージモード） |
 
 入れ直すとき:
 
@@ -34,6 +35,21 @@ winget install --id FiloSottile.age --version 1.3.2 -e
 |---|---|
 | Talos | 1.14.6（予定。インストール時に確定） |
 | Kubernetes | 1.37.1（talosctl 1.14.6 の既定） |
+
+## Image Factory
+
+- スキーマ: `schematic.yaml`（拡張: `siderolabs/amd-ucode`、`siderolabs/realtek-firmware`）
+- スキーマ ID: `806aea9f1e36329539432941306303f3e1ccb881975d1d095797bc082e1051c3`
+- ISO: https://factory.talos.dev/image/806aea9f1e36329539432941306303f3e1ccb881975d1d095797bc082e1051c3/v1.14.6/metal-amd64.iso
+- インストーラー: `factory.talos.dev/metal-installer/806aea9f1e36329539432941306303f3e1ccb881975d1d095797bc082e1051c3:v1.14.6`
+
+Secure Boot は BIOS で無効にし、通常の ISO を使う（鍵の登録が要らず、作り直しが楽なため）。
+
+ID を取り直すとき（同じ内容なら同じ ID が返る）:
+
+```powershell
+curl.exe -X POST --data-binary "@talos/schematic.yaml" https://factory.talos.dev/schematics
+```
 
 ## SOPS（age）
 

@@ -1,0 +1,8 @@
+# Image Factory のスキーマ（https://factory.talos.dev）
+# 拡張の版は書かない（Image Factory が Talos の版に合うものを選ぶ）。
+# スキーマ ID は中身から決まるので、同じ内容なら同じ ID になる。ID は talos/README.md に記録する。
+customization:
+  systemExtensions:
+    officialExtensions:
+      - siderolabs/amd-ucode         # Ryzen 5 3550H のマイクロコード
+      - siderolabs/realtek-firmware  # 有線 NIC RTL8111/8168（r8169）用のファームウェア

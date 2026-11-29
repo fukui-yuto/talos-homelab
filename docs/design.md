@@ -104,7 +104,7 @@ docs/
 ### ネットワークの値（実装時に決めて記入）
 | 項目 | 値 |
 |---|---|
-| ノードの IP / ゲートウェイ / DNS | （未記入） |
+| ノードの IP / ゲートウェイ / DNS | `192.168.210.13/24` / `192.168.210.254` / `192.168.210.254`（リンク `eno1`） |
 | LoadBalancer の IP 範囲（DHCP の範囲外） | （未記入。例: ノードと同じセグメントの 10 個程度） |
 | Gateway の IP | LB 範囲から 1 つ固定 |
 | ドメイン | `*.home.arpa`（例: `grafana.home.arpa`、`sample.home.arpa`） |
@@ -143,12 +143,29 @@ docs/
 | etcd のバックアップ先 | Windows PC | SSD 1枚なので、同じディスクに置くとディスクの故障で一緒に失われる |
 | ドメイン | `*.home.arpa` | 家庭内ネットワーク用に予約された名前で、外の名前と衝突しない |
 | Talos / k8s の版 | 実装時点の最新安定版に固定し、版を `talos/README.md` に記録 | 版で設定項目が変わるため |
+| インストール方法 | 入れ替え前の Proxmox から kexec で Talos のメンテナンスモードを起動し、ネットワーク越しに apply-config | USB・BIOS 操作なしでこの PC から完結する（USB は予備） |
+| 遠隔操作 | E2 の操作はすべてこの PC から行う（下の「遠隔操作」） | ユーザーの希望。AI（Claude）から起動・停止まで扱えるようにする |
+| 電源オン | Wake-on-LAN（Talos の `EthernetConfig` で `wakeOnLan: [magic]`） | 追加の機器なしで電源オフから起動できる |
+| ノードの IP | `192.168.210.13/24`、GW・DNS `192.168.210.254`、ホスト名 `talos-e2` | 入れ替え前の Proxmox と同じ固定 IP を引き継ぐ |
+| SSD の割り方 | EPHEMERAL 上限 200GiB、残り（約730GiB）を `local-path` | /var（イメージ・ログ・etcd）には十分。PVC 側を広く取る |
+
+## 遠隔操作（この PC から E2 を全部扱う）
+
+| 操作 | 方法 |
+|---|---|
+| 状態・ログ | `talosctl health` / `logs` / `dashboard`、`kubectl get` |
+| 起動 | Wake-on-LAN のマジックパケットを PowerShell から送る（`scripts/` に置く）。BIOS の WoL 有効化は初回だけ手作業で確認 |
+| 停止・再起動 | `talosctl shutdown` / `talosctl reboot` |
+| 設定・更新・作り直し | `talosctl apply-config` / `upgrade` / `reset`、手順は `docs/runbook.md` |
+
+- Claude はこれらを**確認なしで実行してよい**（学習用で作り直せるため。ユーザーの決定）。実行したら結果を報告する。
+- 固まって API が応答しないときだけ、手で電源を入れ直す（スマートプラグなどは使わない）。
+- talosconfig・kubeconfig は PC の中だけに置き、リポジトリには入れない。
 
 ## 未決事項
 
-- ノードの IP・ゲートウェイ・DNS、LB の IP 範囲（ルーターの DHCP 範囲を確認してから）
-- SSD の容量と、EPHEMERAL とユーザーボリュームの割り方
-- NIC の型番（実機で確認）
+- LB の IP 範囲（ルーターの DHCP 範囲を確認してから。手順7までに決める）
+- BIOS で WoL が有効か（Talos を入れたあと、電源オフ→WoL で試す）
 - サンプルアプリに何を使うか（例: 書いた内容を PVC に保存する簡単なメモアプリ）
 - etcd バックアップを手動にするか、Windows のタスクスケジューラで定期にするか
 
