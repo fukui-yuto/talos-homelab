@@ -43,7 +43,7 @@
 | ノードの IP | **Talos の machine config で固定 IP**（値はリポジトリにそのまま書く） |
 | 操作 PC | **Windows で直接**（PowerShell）。talosctl・kubectl・helm・flux・sops・age を入れる |
 | 公開範囲 | 家の LAN 内のみ |
-| リポジトリ | https://github.com/tsukry/talos-homelab （public） |
+| リポジトリ | https://github.com/fukui-yuto/talos-homelab （public） |
 
 ## 構成と流れ
 
