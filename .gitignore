@@ -1,0 +1,25 @@
+# ===== Talos / Kubernetes の秘密情報（公開リポジトリなので絶対にコミットしない）=====
+secrets.yaml
+talosconfig
+kubeconfig
+controlplane.yaml
+worker.yaml
+_out/
+clusterconfig/
+*.key
+*.pem
+*.crt
+.env
+.env.*
+
+# SOPS で暗号化したものだけは許可する
+!*.sops.yaml
+
+# エディタ・OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code の個人設定
+.claude/settings.local.json
