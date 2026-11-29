@@ -1,0 +1,13 @@
+# SOPS の暗号化ルール（上から順に、最初に一致したルールを使う）
+# 秘密鍵はリポジトリの外: Windows では %APPDATA%\sops\age\keys.txt
+# 公開鍵（age1...）は公開してよい。
+# path_regex は Windows の区切り（\）でも一致するよう [/\\] にしている
+creation_rules:
+  # Talos の秘密（talosctl gen secrets の出力）は値をすべて暗号化する
+  - path_regex: (^|[/\\])talos[/\\].*\.sops\.yaml$
+    age: age1vnv032dlryyrwhat6rwuccuc6msy22xj32jlrp0wz8gs6zamxuhscntk7c
+
+  # Kubernetes の Secret は data / stringData だけ暗号化する（Flux が復号する）
+  - path_regex: (^|[/\\])kubernetes[/\\].*\.sops\.yaml$
+    encrypted_regex: ^(data|stringData)$
+    age: age1vnv032dlryyrwhat6rwuccuc6msy22xj32jlrp0wz8gs6zamxuhscntk7c
