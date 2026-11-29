@@ -29,7 +29,7 @@ SOPS などで暗号化したもの（`*.sops.yaml`）だけにします。
 
 ## 進め方
 
-1. [ ] 構成方針を決める（docs/design.md）
+1. [x] 構成方針を決める（[docs/design.md](docs/design.md)）
 2. [ ] Talos のインストールメディアを作り、E2 に入れる
 3. [ ] machine config を生成してクラスタを立ち上げる
 4. [ ] CNI・ストレージ・Ingress を入れる
