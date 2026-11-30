@@ -40,6 +40,15 @@ spec:
       # 報告は 24 時間で再生成される（既定）。Prometheus の指標は報告から作る。
       metricsFindingsEnabled: true
 
+    trivyOperator:
+      # scan Job の Pod も restricted に通す（非 root + seccomp）。
+      scanJobPodTemplatePodSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+
     trivy:
       image:
         tag: "0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c"
@@ -66,3 +75,11 @@ spec:
     # ServiceMonitor はチャートに任せず、CRD の入る monitoring の後の段（security-configs）で置く。
     serviceMonitor:
       enabled: false
+
+    # namespace が restricted なので、operator 本体も scan Job も非 root + seccomp を明示する。
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 65534
+      runAsGroup: 65534
+      seccompProfile:
+        type: RuntimeDefault
