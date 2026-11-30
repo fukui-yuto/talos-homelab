@@ -30,7 +30,16 @@ $env:KUBECONFIG  = "$HOME\.talos-homelab\kubeconfig"
 
 API が応答せず固まったときだけ、本体の電源ボタンで入れ直す。
 
-### 1.2 健全性の確認（まとめて） 📝
+### 1.2 健全性の確認（まとめて） ✅
+
+まず要約を1回見る。`[異常]` `[注意]` の項目だけ詳細が出る（終了コード 0=正常 / 1=注意 / 2=異常）。画面で見るなら Headlamp（6.3）。
+
+```powershell
+.\scripts\cluster-status.ps1          # Talos・ノード・Flux・Pod・PVC・アラート・証明書・etcd バックアップ
+.\scripts\cluster-status.ps1 -Fast    # talosctl health を省く（push 後の反映待ちなど）
+```
+
+個別に掘るときのコマンド:
 
 ```powershell
 talosctl -n 192.168.210.13 health
