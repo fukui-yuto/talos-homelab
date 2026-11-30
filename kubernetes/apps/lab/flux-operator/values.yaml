@@ -1,0 +1,9 @@
+# Flux Operator 0.63.1 の実験用 values（Flux の対象外。helm で手で入れて、実験後に消す）。
+# 公式チャート: oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator（ControlPlane 社、Flux の作者らの会社）
+# 既存の Flux（gotk-components の flux-system）に触れないよう、FluxInstance は作らない。
+# 入れる CRD は fluxcd.controlplane.io の4つだけ（source.toolkit 等の Flux 本体の CRD とは衝突しない）。
+web:
+  enabled: false   # Web UI は試さない（Headlamp があるので Pod と NetworkPolicy を減らす）
+resources:
+  requests: {cpu: 50m, memory: 64Mi}
+  limits: {cpu: 500m, memory: 256Mi}

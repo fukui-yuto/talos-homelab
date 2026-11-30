@@ -1,0 +1,28 @@
+# ResourceSet の実験: inputs の1件ごとに Namespace と ConfigMap を生成する。
+# inputs から1件消す（または全部消す）と、生成済みのリソースが prune される。
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: tenants
+  namespace: flux-operator
+spec:
+  inputs:
+    - tenant: tenant-a
+      owner: alice
+    - tenant: tenant-b
+      owner: bob
+  resources:
+    - apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: << inputs.tenant >>
+        labels:
+          # アプリ用 namespace の決まり（restricted）
+          pod-security.kubernetes.io/enforce: restricted
+    - apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: info
+        namespace: << inputs.tenant >>
+      data:
+        owner: << inputs.owner >>

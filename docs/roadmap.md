@@ -150,7 +150,7 @@ M6〜M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあ�
 - [x] HPA の 0 台への縮小（1.37 Beta）（2026-12-01: 既定で有効。CPU だけだと拒否される。External メトリクスとアダプターが要る。0 台になるところまでは未実施）
 - [x] Gateway API 1.6（2026-12-01: ListenerSet と TCPRoute が Cilium 1.20.5 で動いた。ListenerSet は Gateway の `allowedListeners` が先に要る。[Wiki](../.claude/wiki/patterns/gateway-listenerset-experiment.md)。ExternalAuth は未実施）
 - [x] Flux の OCI（2026-12-01: `OCIRepository` ＋ `chartRef` で約45秒で動いた。本番のチャートの OCI への移行は未実施。候補は cert-manager と kube-prometheus-stack）
-- [ ] Flux Operator と ResourceSet（任意）: **未実施**。今の bootstrap 方式との違いの理解は先送り。
+- [x] Flux Operator と ResourceSet（任意）（2026-12-01: Operator 0.63.1 を別 namespace に helm で入れ、FluxInstance は作らず ResourceSet だけ試した。inputs 2件から Namespace と ConfigMap を生成、input を消すと prune、ResourceSet を消すと全部 prune。既存の Flux 15 段は前後で Ready のまま。Operator と CRD は消した。[Wiki](../.claude/wiki/patterns/flux-operator-resourceset.md)。本番の移行はしない）
 - [x] DRA（任意）（2026-12-01: `dra-example-driver` 0.5.0 の偽の GPU を ResourceClaim で割り当てて Pod から見えた。後始末で ResourceSlice を手で消す必要があった）
 
 ### M8 AI × Kubernetes
