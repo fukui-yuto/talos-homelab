@@ -120,7 +120,7 @@ flowchart LR
 | in-place の Pod のリソース変更（1.35 GA） | 動いた | CPU は再起動なしで cgroup が変わる。メモリは `RestartContainer` で再起動。ノードを超える要求は admission で即拒否 |
 | user namespaces（1.36 GA） | Talos のパッチが要った | sysctl が既定 0。`SysctlConfig` を足して再起動なしで解決。Pod 内の uid_map が高い番号に分離される |
 | HPA の 0 台への縮小（1.37 Beta） | 作れたが 0 台は未確認 | 既定で有効。CPU だけのメトリクスは拒否され、External メトリクスとアダプターが要る |
-| Gateway API 1.6（ListenerSet・TCPRoute） | 両方動いた（Cilium 1.20.5） | ListenerSet は Gateway の `allowedListeners` が先に要る。ワイルドカード証明書は2段のホスト名に合わない。ExternalAuth は未実施 |
+| Gateway API 1.6（ListenerSet・TCPRoute） | 両方動いた（Cilium 1.20.5） | ListenerSet は Gateway の `allowedListeners` が先に要る。ワイルドカード証明書は2段のホスト名に合わない。ExternalAuth は experimental チャネルにしか無いので見送った |
 | Flux の OCI（`OCIRepository` ＋ `chartRef`） | 約45秒で動いた | HelmRepository と HelmChart が不要になり、リビジョンにダイジェストが入る。版の範囲指定は使えない。本番のチャートの移行は未実施 |
 | DRA（`dra-example-driver`） | 動いた | 偽の GPU を ResourceClaim で割り当てて Pod から見えた。後始末で ResourceSlice を手で消す必要があった |
 | Flux Operator・ResourceSet（0.63.1） | 動いた（FluxInstance は作らず ResourceSet だけ） | 既存の Flux に干渉しない（CRD は `fluxcd.controlplane.io` の4つだけ）。inputs 2件から Namespace と ConfigMap を生成し、input を消すと prune、ResourceSet を消すと全部 prune。詳細は [Wiki](.claude/wiki/patterns/flux-operator-resourceset.md) |
@@ -225,7 +225,7 @@ scripts/                    この PC から使うスクリプト（電源操作
 - [x] **M4 セキュリティ**: Pod Security、既定拒否、VAP/MAP、Kyverno、Trivy Operator（Critical 1件は修正版待ち）、Tetragon
 - [x] **M5 データとバックアップ**: S3（PC）・CloudNativePG（時点復元）・Velero・データ込みの作り直し訓練（約20分半）
 - [ ] **M6 家の外から（Tailscale）**: 準備のみ。OAuth クライアントの作成待ち（[docs/tailscale.md](docs/tailscale.md)）
-- [x] **M7 新機能の実験**: 6件を実施して消した（Flux Operator は未実施）
+- [x] **M7 新機能の実験**: 7件（Flux Operator の ResourceSet を含む）を実施して消した。ExternalAuth は experimental チャネルのため見送り
 - [x] **M8 AI × Kubernetes**: MCP（読み取り専用）と Ollama は完了。kagent は試して外した
 
 ## ライセンス

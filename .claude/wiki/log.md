@@ -24,3 +24,4 @@
 - 2026-12-01: M8 AI。読み取り専用の MCP サーバー、Ollama の実測（パターン ollama-cpu-e2）、kagent は実用にならず外した（パターン kagent-small-model）。
 - 2026-12-01: 文書を M2〜M8 の実装結果に合わせて更新（README・roadmap・architecture・runbook）。M5-3（データ込みの作り直し）は実施中。
 - 2026-12-01: M5-3 データ込みの作り直しに成功（約20分半）。仕上げ: Gateway API の CRD も vendor 化、OBI の対象に Gatus、ダッシュボードの誤検知2件、Renovate の権限（パターン renovate-actions-repository-changed）で M2-1 完了（raw 2026-12-01-finish）。
+- 2026-12-01: M7 の残り。Flux Operator の ResourceSet を既存の Flux に干渉させずに試した（パターン flux-operator-resourceset）。ExternalAuth は experimental チャネルのため見送り。

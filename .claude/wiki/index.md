@@ -22,6 +22,7 @@ WikiSkillループ: raw/（生ログ）→ patterns/（パターン）→ ../ski
 | [ollama-cpu-e2](patterns/ollama-cpu-e2.md) | 性能 | CPU だけの E2 で Ollama を何に使えるか、メモリはいくつか | 3〜4B のモデルは6〜10トークン/秒 | 手で対話する用途なら可。メモリ上限は 6GiB |
 | [kagent-small-model](patterns/kagent-small-model.md) | 失敗 | kagent に調査を頼むと1質問に4〜8分かかり答えも浅い | CPU の 4B モデルはエージェントのプロンプトとツール呼び出しに耐えない | 実測して外した（kagent・内蔵 PostgreSQL・MCP を削除） |
 | [renovate-actions-repository-changed](patterns/renovate-actions-repository-changed.md) | 失敗 | Actions の Renovate が repository-changed で中断し、PR も Issue もできない | 実は commit status の権限（statuses: write）不足。Renovate がそれを repository-changed と報告する | permissions に statuses: write。調べるときは logLevel=debug で手動実行 |
+| [flux-operator-resourceset](patterns/flux-operator-resourceset.md) | 実験 | Flux Operator を今の bootstrap 方式の Flux に干渉させずに試したい | FluxInstance を作ると既存の Flux を管理下に置く | 別 namespace に入れ FluxInstance は作らず ResourceSet だけ試す。CRD は手で消す |
 
 ## 生ログ（raw/）
 
@@ -41,4 +42,5 @@ WikiSkillループ: raw/（生ログ）→ patterns/（パターン）→ ../ski
 | 2026-12-01 | [lab](raw/2026-12-01-lab.md) | M7: 新機能の実験6件と M6 Tailscale の準備 |
 | 2026-12-01 | [ai](raw/2026-12-01-ai.md) | M8: MCP・Ollama・kagent |
 | 2026-12-01 | [rebuild](raw/2026-12-01-rebuild.md) | M5-3: データ込みの作り直し訓練（約20分半） |
+| 2026-12-01 | [lab2](raw/2026-12-01-lab2.md) | M7: Flux Operator と ResourceSet |
 | 2026-12-01 | [finish](raw/2026-12-01-finish.md) | 取りまとめと仕上げ（vendor 化の残り、ダッシュボードの誤検知、Renovate の権限） |

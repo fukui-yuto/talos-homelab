@@ -2,7 +2,7 @@
 
 > 到達目標は [architecture.md](architecture.md)（最終構成の仕様）。この文書は「何を・なぜ・どの順で・どこまでやれば完了か」を決める。
 > 作業が終わったらチェックを付け、日付と気づきを書く。学びと失敗は Wiki（[.claude/wiki/](../.claude/wiki/index.md)）にも残す。
-> **進み具合（2026-12-01）**: M1〜M5・M7・M8 は完了（M5-3 のデータ込みの作り直しも成功）。M6 は準備のみ（ユーザーの操作待ち）。試して外したもの（M8-2 kagent）や未実施のもの（M7 の Flux Operator、ExternalAuth）も、各項目に正直に書いた。
+> **進み具合（2026-12-01）**: M1〜M5・M7・M8 は完了（M5-3 のデータ込みの作り直しも成功）。M6 は準備のみ（ユーザーの操作待ち）。試して外したもの（M8-2 kagent）や見送ったもの（M7 の ExternalAuth）も、各項目に正直に書いた。
 > 版や動向は 2026-11-30 時点の調べ（下の「出典」）。導入するときは公式ドキュメント（context7）で確かめ直す。
 
 ## 1. 2026年後半の動向と、このラボで取り入れる理由
@@ -148,7 +148,7 @@ M6〜M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあ�
 - [x] in-place の Pod のリソース変更（1.35 GA）（2026-12-01: CPU は再起動なしで cgroup が変わる。メモリは `RestartContainer` で再起動。ノードを超える要求は admission で即拒否）
 - [x] user namespaces（1.36 GA）（2026-12-01: Talos の sysctl `user.max_user_namespaces=0` が原因で「no space left on device」。`talos/patches/user-namespaces.yaml` で再起動なしに解決。[Wiki](../.claude/wiki/patterns/talos-user-namespaces-sysctl.md)）
 - [x] HPA の 0 台への縮小（1.37 Beta）（2026-12-01: 既定で有効。CPU だけだと拒否される。External メトリクスとアダプターが要る。0 台になるところまでは未実施）
-- [x] Gateway API 1.6（2026-12-01: ListenerSet と TCPRoute が Cilium 1.20.5 で動いた。ListenerSet は Gateway の `allowedListeners` が先に要る。[Wiki](../.claude/wiki/patterns/gateway-listenerset-experiment.md)。ExternalAuth は未実施）
+- [x] Gateway API 1.6（2026-12-01: ListenerSet と TCPRoute が Cilium 1.20.5 で動いた。ListenerSet は Gateway の `allowedListeners` が先に要る。[Wiki](../.claude/wiki/patterns/gateway-listenerset-experiment.md)。ExternalAuth は試していない（HTTPRoute の ExternalAuth フィルターは Gateway API の experimental チャネルにしか無く、このクラスタは standard チャネルの CRD。試すにはクラスタ全体の CRD を experimental に替える必要があるため見送った））
 - [x] Flux の OCI（2026-12-01: `OCIRepository` ＋ `chartRef` で約45秒で動いた。本番のチャートの OCI への移行は未実施。候補は cert-manager と kube-prometheus-stack）
 - [x] Flux Operator と ResourceSet（任意）（2026-12-01: Operator 0.63.1 を別 namespace に helm で入れ、FluxInstance は作らず ResourceSet だけ試した。inputs 2件から Namespace と ConfigMap を生成、input を消すと prune、ResourceSet を消すと全部 prune。既存の Flux 15 段は前後で Ready のまま。Operator と CRD は消した。[Wiki](../.claude/wiki/patterns/flux-operator-resourceset.md)。本番の移行はしない）
 - [x] DRA（任意）（2026-12-01: `dra-example-driver` 0.5.0 の偽の GPU を ResourceClaim で割り当てて Pod から見えた。後始末で ResourceSlice を手で消す必要があった）
