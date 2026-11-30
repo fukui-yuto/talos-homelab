@@ -106,9 +106,9 @@ spec:
 
           loki.source.kubernetes "pods" {
             targets       = discovery.relabel.pods.output
-            // 再起動のたびに古いログを読み直して「古すぎる」で弾かれないように、末尾から
-            tail_from_end = true
-            forward_to    = [loki.write.default.receiver]
+            // 再起動したら、保存した位置（時刻）から API の SinceTime で続きを読む。
+            // 位置が無いとき（初回）は Pod の残っているログを全部読む（保持 7日より古い行は Loki が拒否する）
+            forward_to = [loki.write.default.receiver]
           }
 
           // ---------- Talos のログ ----------
