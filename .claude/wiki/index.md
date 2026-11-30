@@ -21,6 +21,7 @@ WikiSkillループ: raw/（生ログ）→ patterns/（パターン）→ ../ski
 | [talos-user-namespaces-sysctl](patterns/talos-user-namespaces-sysctl.md) | 失敗 | hostUsers: false の Pod が「no space left on device」で作れない | Talos の既定 sysctl user.max_user_namespaces=0 | SysctlConfig のパッチを足し、再起動なしで適用 |
 | [ollama-cpu-e2](patterns/ollama-cpu-e2.md) | 性能 | CPU だけの E2 で Ollama を何に使えるか、メモリはいくつか | 3〜4B のモデルは6〜10トークン/秒 | 手で対話する用途なら可。メモリ上限は 6GiB |
 | [kagent-small-model](patterns/kagent-small-model.md) | 失敗 | kagent に調査を頼むと1質問に4〜8分かかり答えも浅い | CPU の 4B モデルはエージェントのプロンプトとツール呼び出しに耐えない | 実測して外した（kagent・内蔵 PostgreSQL・MCP を削除） |
+| [renovate-actions-repository-changed](patterns/renovate-actions-repository-changed.md) | 失敗 | Actions の Renovate が repository-changed で中断し、PR も Issue もできない | 実は commit status の権限（statuses: write）不足。Renovate がそれを repository-changed と報告する | permissions に statuses: write。調べるときは logLevel=debug で手動実行 |
 
 ## 生ログ（raw/）
 
@@ -39,3 +40,5 @@ WikiSkillループ: raw/（生ログ）→ patterns/（パターン）→ ../ski
 | 2026-12-01 | [data](raw/2026-12-01-data.md) | M5: PC 上の S3・CloudNativePG・Velero |
 | 2026-12-01 | [lab](raw/2026-12-01-lab.md) | M7: 新機能の実験6件と M6 Tailscale の準備 |
 | 2026-12-01 | [ai](raw/2026-12-01-ai.md) | M8: MCP・Ollama・kagent |
+| 2026-12-01 | [rebuild](raw/2026-12-01-rebuild.md) | M5-3: データ込みの作り直し訓練（約20分半） |
+| 2026-12-01 | [finish](raw/2026-12-01-finish.md) | 取りまとめと仕上げ（vendor 化の残り、ダッシュボードの誤検知、Renovate の権限） |

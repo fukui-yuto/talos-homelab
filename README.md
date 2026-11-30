@@ -220,7 +220,7 @@ scripts/                    この PC から使うスクリプト（電源操作
 
 その先（[docs/roadmap.md](docs/roadmap.md) と同じ内容。2026-12-01 時点）:
 
-- [ ] **M2 運用の自動化**: 通知・基本のアラート・etcd の定期バックアップ・LAN 向け DNS は完了。**Renovate は動作の確認待ち**（Dependency Dashboard）、Discord への切り替えはユーザーの操作
+- [x] **M2 運用の自動化**: Renovate（Actions で自前実行、PR のマージから Flux の反映まで確認）・通知・基本のアラート・etcd の定期バックアップ・LAN 向け DNS。Discord への切り替えはユーザーの操作（webhook の URL が要る）
 - [x] **M3 観測**: Alloy＋Loki（VictoriaLogs と比べて採用）、OBI＋Tempo（対象は Gatus）、ダッシュボードを Git で管理
 - [x] **M4 セキュリティ**: Pod Security、既定拒否、VAP/MAP、Kyverno、Trivy Operator（Critical 1件は修正版待ち）、Tetragon
 - [x] **M5 データとバックアップ**: S3（PC）・CloudNativePG（時点復元）・Velero・データ込みの作り直し訓練（約20分半）
