@@ -1,0 +1,128 @@
+# Gatus v5.38.0: 死活監視の画面（https://gatus.home.arpa）。履歴を PostgreSQL（CNPG の gatus-db）に残す。
+# DB の接続先は、CNPG が作る Secret gatus-db-app の uri を環境変数で渡し、設定の ${GATUS_DB_URI} に入れる。
+# 監視先は、仕組みの確認になる 3 つだけ（API サーバー、バックアップ先の S3、インターネット）。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gatus-config
+  namespace: gatus
+data:
+  config.yaml: |
+    storage:
+      type: postgres
+      path: ${GATUS_DB_URI}
+    web:
+      port: 8080
+    ui:
+      title: homelab 死活監視
+    endpoints:
+      - name: Kubernetes API
+        group: クラスタ
+        url: https://kubernetes.default.svc/livez
+        interval: 1m
+        # クラスタ内の CA で署名されているため、ここでは検証しない（接続できることだけ見る）
+        client:
+          insecure: true
+        conditions:
+          - "[STATUS] == 200"
+      - name: バックアップ先の S3（PC）
+        group: バックアップ
+        # 鍵なしで呼ぶと 403 が返る。これは rclone が生きている印（PC が寝ていると繋がらず失敗する）
+        url: http://192.168.210.81:39000/
+        interval: 5m
+        conditions:
+          - "[STATUS] == 403"
+      - name: インターネット
+        group: 外部
+        url: https://www.cloudflare.com/cdn-cgi/trace
+        interval: 5m
+        conditions:
+          - "[STATUS] == 200"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gatus
+  namespace: gatus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gatus
+  template:
+    metadata:
+      labels:
+        app: gatus
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gatus
+          image: ghcr.io/twin/gatus:v5.38.0
+          env:
+            - name: GATUS_CONFIG_PATH
+              value: /config/config.yaml
+            - name: GATUS_DB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: gatus-db-app
+                  key: uri
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+      volumes:
+        - name: config
+          configMap:
+            name: gatus-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gatus
+  namespace: gatus
+spec:
+  selector:
+    app: gatus
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: gatus
+  namespace: gatus
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - gatus.home.arpa
+  rules:
+    - backendRefs:
+        - name: gatus
+          port: 80

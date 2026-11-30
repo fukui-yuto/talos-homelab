@@ -1,0 +1,9 @@
+# 配布元: VMware Tanzu（Velero の開発元）のチャートリポジトリ（vmware-tanzu/helm-charts）
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: vmware-tanzu
+  namespace: velero
+spec:
+  interval: 1h
+  url: https://vmware-tanzu.github.io/helm-charts

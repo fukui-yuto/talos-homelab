@@ -1,0 +1,20 @@
+# Velero のバックアップ先: PC 上の S3 互換サーバー（rclone serve s3）の velero バケット。
+# 鍵は namespace velero の Secret s3-credentials（SOPS）。path style（バケット名をパスに入れる）が必要。
+apiVersion: velero.io/v1
+kind: BackupStorageLocation
+metadata:
+  name: default
+  namespace: velero
+spec:
+  provider: aws
+  default: true
+  objectStorage:
+    bucket: velero
+    prefix: homelab
+  credential:
+    name: s3-credentials
+    key: cloud
+  config:
+    region: us-east-1
+    s3ForcePathStyle: "true"
+    s3Url: http://192.168.210.81:39000

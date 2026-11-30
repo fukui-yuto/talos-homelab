@@ -1,0 +1,7 @@
+# CloudNativePG のオペレーターと Barman Cloud プラグイン。特権は要らないので restricted。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cnpg-system
+  labels:
+    pod-security.kubernetes.io/enforce: restricted

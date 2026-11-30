@@ -1,0 +1,54 @@
+# Velero 1.18.2（チャート 12.2.5）。PVC の中身を Kopia でファイル単位にバックアップする。
+# BackupStorageLocation と Schedule は CRD を使うので、別の段（../../configs/velero）に置く。
+# そのためここでは backupsEnabled / snapshotsEnabled を false にして、チャートに作らせない。
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: velero
+  namespace: velero
+spec:
+  interval: 30m
+  releaseName: velero
+  chart:
+    spec:
+      chart: velero
+      version: 12.2.5
+      sourceRef:
+        kind: HelmRepository
+        name: vmware-tanzu
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  values:
+    backupsEnabled: false
+    snapshotsEnabled: false
+    # local-path にはスナップショットが無いので、ノードのエージェントがファイルを読む方式（Kopia）
+    deployNodeAgent: true
+    configuration:
+      uploaderType: kopia
+    credentials:
+      useSecret: true
+      existingSecret: s3-credentials
+    # S3 互換ストレージ（PC 上の rclone serve s3）に書くための AWS プラグイン。
+    # 配布元は Velero 公式（vmware-tanzu/velero-plugin-for-aws）。
+    initContainers:
+      - name: velero-plugin-for-aws
+        image: velero/velero-plugin-for-aws:v1.14.4
+        imagePullPolicy: IfNotPresent
+        volumeMounts:
+          - mountPath: /target
+            name: plugins
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+    nodeAgent:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 768Mi

@@ -1,0 +1,7 @@
+# データとバックアップのコントローラー（CNPG・Barman Cloud プラグイン・Velero）。
+# 設定（Cluster・ObjectStore・Schedule など CRD を使うもの）は ../configs に置く。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - cnpg
+  - velero

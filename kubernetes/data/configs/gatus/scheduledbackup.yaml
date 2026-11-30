@@ -1,0 +1,18 @@
+# 毎日 20:00（日本時間）にベースバックアップ。PC が起きている時間に合わせる。
+# CNPG の cron は 6 桁（秒 分 時 日 月 曜日）で、UTC で評価される（11:00 UTC = 20:00 JST）。
+# method: plugin を付けないと、組み込みの方式（.spec.backup が必要）で失敗する。
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: gatus-db-daily
+  namespace: gatus
+spec:
+  schedule: "0 0 11 * * *"
+  # 作った直後にも 1 回取る（動いているかをすぐ確かめられる）
+  immediate: true
+  backupOwnerReference: self
+  cluster:
+    name: gatus-db
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io

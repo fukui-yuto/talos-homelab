@@ -1,0 +1,45 @@
+# データとバックアップ。コントローラーと CRD（data）→ それを使う設定（data-configs）の 2 段。
+# CNPG（DB）と Velero（PVC のバックアップ）。バックアップ先は PC 上の S3 互換サーバー。
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: data
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: infrastructure-configs
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  path: ./kubernetes/data/controllers
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: data-configs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: data
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  path: ./kubernetes/data/configs
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age

@@ -1,0 +1,8 @@
+# node-agent（Kopia でファイルを読む）はノードの /var/lib/kubelet/pods を hostPath で読み、
+# root で動く。そのため restricted は満たせず privileged にする（この namespace だけ）。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: velero
+  labels:
+    pod-security.kubernetes.io/enforce: privileged

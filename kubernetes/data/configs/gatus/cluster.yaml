@@ -1,0 +1,27 @@
+# Gatus 用の PostgreSQL（CloudNativePG）。インスタンス 1 つ（シングルノードなので複製は意味が無い）。
+# 保存先は local-path。バックアップは SSD の外（PC 上の S3）へ、プラグインで WAL を常時アーカイブする。
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: gatus-db
+  namespace: gatus
+spec:
+  instances: 1
+  storage:
+    storageClass: local-path
+    size: 2Gi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  bootstrap:
+    initdb:
+      database: gatus
+      owner: gatus
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: gatus-store

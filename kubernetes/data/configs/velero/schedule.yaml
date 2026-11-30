@@ -1,0 +1,16 @@
+# サンプルアプリの namespace を毎日バックアップする。cron は UTC（11:30 UTC = 20:30 JST。PC が起きている時間）。
+# defaultVolumesToFsBackup: PVC の中身を Kopia でファイル単位に取る（local-path にはスナップショットが無い）。
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: sample-daily
+  namespace: velero
+spec:
+  schedule: "30 11 * * *"
+  template:
+    includedNamespaces:
+      - sample
+    defaultVolumesToFsBackup: true
+    # 7 日分を残す
+    ttl: 168h0m0s
+    storageLocation: default

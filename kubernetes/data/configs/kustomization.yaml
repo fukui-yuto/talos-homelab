@@ -1,0 +1,6 @@
+# データとバックアップの設定（CRD を使うもの）。コントローラーは ../controllers。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - gatus
+  - velero

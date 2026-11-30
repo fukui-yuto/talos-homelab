@@ -1,0 +1,24 @@
+# バックアップ先（Barman Cloud プラグインの ObjectStore）。PC 上の S3 互換サーバー（rclone serve s3、
+# scripts/s3-server.ps1）の cnpg-backups バケット。PC が寝ている間は書けず、WAL は DB の側に溜まる。
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: gatus-store
+  namespace: gatus
+spec:
+  # 取れたバックアップと WAL を、この期間だけ残す（直近 7 日の好きな時点に戻せる）
+  retentionPolicy: 7d
+  configuration:
+    destinationPath: s3://cnpg-backups/
+    endpointURL: http://192.168.210.81:39000
+    s3Credentials:
+      accessKeyId:
+        name: s3-credentials
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: s3-credentials
+        key: ACCESS_SECRET_KEY
+    wal:
+      compression: gzip
+    data:
+      compression: gzip

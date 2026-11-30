@@ -1,0 +1,12 @@
+# Gatus（死活監視の画面）と、その DB（CloudNativePG）・バックアップ（Barman Cloud → PC 上の S3）。
+# 本来はアプリなので kubernetes/apps/ に置きたいが、Cluster などは CNPG の CRD が要り、
+# apps の段は data に依存しない。名前空間・DB・アプリを 1 か所にまとめるため、data-configs に置いている。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - s3-credentials.sops.yaml
+  - objectstore.yaml
+  - cluster.yaml
+  - scheduledbackup.yaml
+  - gatus.yaml

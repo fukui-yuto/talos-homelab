@@ -1,0 +1,9 @@
+# 配布元: CloudNativePG プロジェクト公式のチャートリポジトリ（cloudnative-pg/charts）
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: cnpg
+  namespace: cnpg-system
+spec:
+  interval: 1h
+  url: https://cloudnative-pg.github.io/charts
