@@ -45,7 +45,7 @@ flowchart LR
     s3["🗄️ Windows PC<br/>S3 互換サーバー"]
   end
 
-  subgraph E2["🖥️ E2　192.168.210.13"]
+  subgraph E2["🖥️ E2 192.168.210.13"]
     direction TB
     gw["🚪 Gateway homelab<br/>192.168.210.240"]
     api["⚙️ Talos API・k8s API"]
@@ -106,15 +106,15 @@ flowchart LR
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryTextColor": "#1e293b", "textColor": "#1e293b", "lineColor": "#64748b", "edgeLabelBackground": "#ffffff", "clusterBkg": "#f8fafc", "clusterBorder": "#cbd5e1", "titleColor": "#334155"}, "flowchart": {"curve": "basis", "padding": 14, "nodeSpacing": 28, "rankSpacing": 70, "htmlLabels": true, "wrappingWidth": 420}}}%%
 flowchart TB
-  L7["<b>アプリと AI</b>　🟢 導入済み<br/>sample（メモ帳）・Gatus（DB つき）・Ollama（CPU）・読み取り専用の MCP（PC 側から接続）"]
-  L6["<b>データ</b>　🟢 導入済み<br/>CloudNativePG（PostgreSQL）・Velero（PVC）・PC 上の S3"]
-  L5["<b>守り</b>　🟢 導入済み<br/>Pod Security・NetworkPolicy・VAP/MAP・Kyverno・Trivy Operator・Tetragon"]
-  L4["<b>観測</b>　🟢 導入済み<br/>Prometheus・Alertmanager・Grafana ／ Alloy・Loki・Tempo・OBI"]
-  L3["<b>入口と名前</b>　🟢 導入済み（Tailscale は準備のみ）<br/>Gateway API（Cilium）・cert-manager（自己署名 CA）・CoreDNS（LAN 向け）"]
-  L2["<b>GitOps</b>　🟢 導入済み<br/>Flux（SOPS で復号）・Renovate（Actions）・通知（Discord へ切替可）"]
-  L1["<b>ネットワークと保存</b>　🟢 導入済み<br/>Cilium（kube-proxy 置換・LB-IPAM＋L2・Hubble）・local-path（約730GiB）"]
-  L0["<b>OS</b>　🟢 導入済み<br/>Talos 1.14 ／ Kubernetes 1.37（Image Factory）"]
-  HW["<b>機材</b>　🟢<br/>BOSGAME E2 ／ Ryzen 5 3550H ／ メモリ 32GB ／ NVMe 1TB"]
+  L7["<b>アプリと AI</b> 🟢 導入済み<br/>sample（メモ帳）・Gatus（DB つき）・Ollama（CPU）・読み取り専用の MCP（PC 側から接続）"]
+  L6["<b>データ</b> 🟢 導入済み<br/>CloudNativePG（PostgreSQL）・Velero（PVC）・PC 上の S3"]
+  L5["<b>守り</b> 🟢 導入済み<br/>Pod Security・NetworkPolicy・VAP/MAP・Kyverno・Trivy Operator・Tetragon"]
+  L4["<b>観測</b> 🟢 導入済み<br/>Prometheus・Alertmanager・Grafana ／ Alloy・Loki・Tempo・OBI"]
+  L3["<b>入口と名前</b> 🟢 導入済み（Tailscale は準備のみ）<br/>Gateway API（Cilium）・cert-manager（自己署名 CA）・CoreDNS（LAN 向け）"]
+  L2["<b>GitOps</b> 🟢 導入済み<br/>Flux（SOPS で復号）・Renovate（Actions）・通知（Discord へ切替可）"]
+  L1["<b>ネットワークと保存</b> 🟢 導入済み<br/>Cilium（kube-proxy 置換・LB-IPAM＋L2・Hubble）・local-path（約730GiB）"]
+  L0["<b>OS</b> 🟢 導入済み<br/>Talos 1.14 ／ Kubernetes 1.37（Image Factory）"]
+  HW["<b>機材</b> 🟢<br/>BOSGAME E2 ／ Ryzen 5 3550H ／ メモリ 32GB ／ NVMe 1TB"]
 
   L7 --- L6 --- L5 --- L4 --- L3 --- L2 --- L1 --- L0 --- HW
 
