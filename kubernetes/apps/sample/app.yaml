@@ -1,0 +1,143 @@
+# サンプルアプリ: 書いたメモを PVC（local-path）の /data/notes.txt に追記する小さなメモ帳。
+# busybox の httpd と CGI だけで動く。https://sample.home.arpa（Gateway gateway/homelab の https）。
+# 確かめ方: メモを書く → kubectl -n sample delete pod -l app=sample → 開き直しても残っていること。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sample
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sample-data
+  namespace: sample
+spec:
+  storageClassName: local-path
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sample-cgi
+  namespace: sample
+data:
+  index.cgi: |
+    #!/bin/sh
+    # GET: メモの一覧とフォーム / POST: note=... を 1 行追記してから一覧を返す
+    F=/data/notes.txt
+    esc() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+    if [ "$REQUEST_METHOD" = "POST" ]; then
+      body=$(head -c "${CONTENT_LENGTH:-0}" | tr '+' ' ')
+      note=$(httpd -d "${body#note=}" | tr '\r\n' '  ')
+      [ -n "$note" ] && echo "$(date '+%Y-%m-%d %H:%M:%S') $note" >> "$F"
+    fi
+    printf 'Content-Type: text/html; charset=utf-8\r\n\r\n'
+    cat <<EOF
+    <!doctype html><html lang="ja"><head><meta charset="utf-8"><title>sample</title></head><body>
+    <h1>メモ帳（PVC に保存）</h1>
+    <p>Pod: $(hostname)</p>
+    <form method="post" action="/cgi-bin/index.cgi"><input name="note" size="40" autofocus> <button>書く</button></form>
+    <pre>
+    EOF
+    [ -f "$F" ] && esc < "$F"
+    echo '</pre></body></html>'
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample
+  namespace: sample
+spec:
+  replicas: 1
+  # RWO の PVC を使うので入れ替えは止めてから立てる
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: sample
+  template:
+    metadata:
+      labels:
+        app: sample
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: httpd
+          image: busybox:1.37.0
+          # -f: 前面で動く、-h: 公開するフォルダ。フォルダの URL では /cgi-bin/index.cgi が動く
+          command: ["httpd", "-f", "-v", "-p", "8080", "-h", "/www"]
+          env:
+            # busybox には zoneinfo が無いので POSIX 形式で日本時間にする
+            - name: TZ
+              value: JST-9
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: http
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: cgi
+              mountPath: /www/cgi-bin
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: cgi
+          configMap:
+            name: sample-cgi
+            defaultMode: 0555
+        - name: data
+          persistentVolumeClaim:
+            claimName: sample-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sample
+  namespace: sample
+spec:
+  selector:
+    app: sample
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: sample
+  namespace: sample
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - sample.home.arpa
+  rules:
+    - backendRefs:
+        - name: sample
+          port: 80
