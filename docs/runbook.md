@@ -123,6 +123,8 @@ New-Item -ItemType Directory -Force "$HOME\.talos-homelab\backup" | Out-Null
 talosctl -n 192.168.210.13 etcd snapshot "$HOME\.talos-homelab\backup\etcd-$(Get-Date -Format yyyyMMdd-HHmm).snapshot"
 ```
 
+ふだんは `.\scripts\etcd-backup.ps1` を使う。上と同じ場所に保存し、14日（`-KeepDays`）より古いものを消す ✅（2026-11-30）。
+
 出力の hash・revision・total keys を控える。置き場所は PC（SSD が 1 枚なので、ノードの中に置かない）。
 
 ### 4.2 etcd から復元する ✅（2026-11-30）
