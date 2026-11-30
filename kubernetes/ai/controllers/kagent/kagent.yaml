@@ -57,6 +57,16 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: kagent
+  # chart に priorityClassName の値が無いので、描画後の Deployment に homelab-apps（アプリ向け）を付ける
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+            patch: |
+              - op: add
+                path: /spec/template/spec/priorityClassName
+                value: homelab-apps
   values:
     providers:
       default: ollama
@@ -73,17 +83,17 @@ spec:
       resources:
         requests:
           cpu: 100m
-          memory: 128Mi
+          memory: 64Mi
         limits:
-          memory: 512Mi
+          memory: 256Mi
 
     ui:
       resources:
         requests:
           cpu: 50m
-          memory: 128Mi
+          memory: 64Mi
         limits:
-          memory: 512Mi
+          memory: 256Mi
 
     database:
       postgres:
@@ -92,9 +102,9 @@ spec:
           resources:
             requests:
               cpu: 100m
-              memory: 128Mi
+              memory: 64Mi
             limits:
-              memory: 512Mi
+              memory: 256Mi
 
     # 付属の kmcp（MCPServer を作る Operator）は使わない
     kmcp:

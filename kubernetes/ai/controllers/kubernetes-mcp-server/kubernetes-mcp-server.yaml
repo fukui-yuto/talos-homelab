@@ -38,6 +38,8 @@ spec:
       labels:
         app.kubernetes.io/name: kubernetes-mcp-server
     spec:
+      # 基盤向けの優先度（小さく、調査の入口なので追い出されにくくする）
+      priorityClassName: homelab-infra
       serviceAccountName: mcp-readonly
       # クラスタ内の認証にトークンが要る（ServiceAccount 側は既定で自動マウントを切ってある）
       automountServiceAccountToken: true

@@ -1,7 +1,7 @@
 # Ollama（CPU 推論。ロードマップ M8-3）。クラスタ内（Service ollama:11434）だけで使う。
 # 認証が無いので HTTPRoute（ollama.home.arpa）は出さない。外から使うときは kubectl port-forward。
 # イメージ: 公式の docker.io/ollama/ollama（0.40.18、2026-11-24 公開）。タグ + ダイジェストで固定。
-# 資源: E2 は Ryzen 5 3550H（4 コア 8 スレッド）・32GB・GPU なし。メモリ上限 10GiB（3〜4B の 4bit モデル + コンテキスト用）。
+# 資源: E2 は Ryzen 5 3550H（4 コア 8 スレッド）・32GB・GPU なし。メモリ上限 6GiB（3〜4B の 4bit モデル + コンテキスト用。実測 3.7GiB）。
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -35,6 +35,8 @@ spec:
       labels:
         app.kubernetes.io/name: ollama
     spec:
+      # アプリ向けの優先度（基盤より先に追い出される）
+      priorityClassName: homelab-apps
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -86,8 +88,8 @@ spec:
             limits:
               # 他の担当（ログ・セキュリティ・データ）とノードを分け合うので上限を付ける
               cpu: "6"
-              # 実測 3〜4GiB（3〜4B の 4bit モデル）。ai 名前空間全体で上限の合計を 12GiB 以内にするため 8GiB にした
-              memory: 8Gi
+              # 実測の最大 3.7GiB（4B の 4bit モデル、コンテキスト 8192）に余裕を足した値。ノードの limits 合計を抑えるため 6GiB
+              memory: 6Gi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
