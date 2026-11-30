@@ -49,15 +49,29 @@
 
 ## 構成と流れ
 
-```
-Windows PC ──talosctl/kubectl──▶ E2 (Talos, 固定IP)
-                                   ├─ Cilium (CNI, kube-proxyなし, LB-IPAM+L2, Gateway API)
-GitHub (this repo) ◀──Flux── ├─ Flux ── kubernetes/ を反映（SOPS で復号）
-                                   ├─ cert-manager (自己署名 CA)
-                                   ├─ local-path-provisioner (/var/mnt/local-path)
-                                   ├─ metrics-server / kube-prometheus-stack
-                                   └─ sample app (PVC + HTTPRoute + TLS)
-ブラウザ ──https://*.home.arpa──▶ Gateway の LB IP
+```mermaid
+flowchart LR
+  pc["Windows PC"]
+  gh["GitHub（このリポジトリ）"]
+  browser["ブラウザ"]
+
+  subgraph E2["E2（Talos、固定 IP）"]
+    direction TB
+    cilium["Cilium<br/>CNI・kube-proxy なし・LB-IPAM＋L2・Gateway API"]
+    flux["Flux<br/>kubernetes/ を反映（SOPS で復号）"]
+    cm["cert-manager（自己署名 CA）"]
+    lp["local-path-provisioner<br/>/var/mnt/local-path"]
+    mon["metrics-server・kube-prometheus-stack"]
+    app["sample app（PVC＋HTTPRoute＋TLS）"]
+    gw["Gateway の LB IP"]
+    api["Talos API / k8s API"]
+  end
+
+  pc -- "talosctl / kubectl" --> api
+  flux -- "pull" --> gh
+  browser -- "https://*.home.arpa" --> gw
+  gw --> app
+  gw --> mon
 ```
 
 ### 立ち上げの順番（鶏と卵の問題）

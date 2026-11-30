@@ -32,24 +32,74 @@
 
 ## 3. 全体図
 
+### 3.1 外とのつながり
+
+```mermaid
+flowchart LR
+  subgraph home["家の LAN"]
+    direction TB
+    browser["ブラウザ"]
+    tools["Windows PC<br/>talosctl / kubectl / flux"]
+    snap["Windows PC<br/>etcd スナップショット"]
+    s3["Windows PC<br/>S3 互換サーバー（バックアップ先）"]
+  end
+
+  subgraph E2["E2（192.168.210.13）"]
+    direction TB
+    gw["Gateway homelab<br/>192.168.210.240"]
+    api["Talos API / k8s API"]
+    bk["Velero / CloudNativePG"]
+    flux["Flux"]
+    alert["Alertmanager"]
+    ts["Tailscale Operator"]
+  end
+
+  subgraph cloud["インターネット"]
+    direction TB
+    gh["GitHub<br/>talos-homelab（公開）"]
+    renovate["Renovate"]
+    discord["Discord"]
+    phone["スマホなど（家の外）"]
+  end
+
+  browser -- "https://*.home.arpa" --> gw
+  tools -- "操作" --> api
+  snap -. "etcd snapshot を保存" .- api
+  s3 -. "バックアップを受ける" .- bk
+  flux -- "pull（読み取り専用の鍵）" --> gh
+  gh -. "版更新の PR" .- renovate
+  alert -- "アラート" --> discord
+  flux -- "失敗の通知" --> discord
+  ts -. "Tailscale で入る" .- phone
 ```
-                         ┌───────────── GitHub: fukui-yuto/talos-homelab（public）─────────────┐
-                         │  talos/  kubernetes/  docs/   ← Renovate が版更新の PR を出す        │
-                         └───────────────▲──────────────────────────────────────────────────────┘
-                                         │ Flux（読み取り専用の鍵で pull）
- Windows PC ─talosctl/kubectl/flux─▶ ┌───┴──────────────── E2: Talos 1.14 / k8s 1.37（1台）──────────────────┐
-  ・age 鍵 / talosconfig            │ OS      Talos（Image Factory: amd-ucode, realtek-firmware, NVMe 引数）   │
-  ・etcd スナップショット            │ ネット   Cilium: kube-proxy 置換 / LB-IPAM+L2 / Gateway API / Hubble       │
-  ・バックアップ置き場（候補）        │          / NetworkPolicy / (Tetragon)                                      │
-                                    │ GitOps   Flux（SOPS 復号）→ controllers → configs → platform → apps        │
- ブラウザ ─https://*.home.arpa─▶    │ 入口     Gateway homelab 192.168.210.240（*.home.arpa、cert-manager CA）   │
-   （LAN）                          │ 保存     local-path（UserVolume 約730GiB）                                 │
- スマホ等 ─Tailscale─▶              │ 観測     Prometheus / Alertmanager / Grafana / Alloy / ログ基盤 / (Tempo)  │
-   （家の外）                       │ 守り     Pod Security / VAP・MAP / Kyverno / Trivy Operator                │
-                                    │ データ   CloudNativePG / Velero（ノード外の S3 互換へ）                     │
-                                    │ アプリ   sample（Memos 等）/ 実験用アプリ / k8s MCP サーバー（読み取り専用） │
-                                    └─────────────────────────────────────────────────────────────────────────────┘
+
+矢印は通信を始める向き。点線は、右や左から入ってくるものや、保存先とのやり取り。
+
+### 3.2 E2 の中の層
+
+下の層の上に上の層が乗る。上から順に「使う側 → 支える側」。
+
+```mermaid
+flowchart TB
+  L7["<b>アプリ</b><br/>sample（メモ帳）・実験用（lab）・k8s MCP サーバー（読み取り専用）・kagent"]
+  L6["<b>データ</b><br/>CloudNativePG（PostgreSQL）・Velero（PVC のバックアップ）"]
+  L5["<b>守り</b><br/>Pod Security・VAP/MAP・Kyverno・NetworkPolicy・Trivy Operator・（Tetragon）"]
+  L4["<b>観測</b><br/>Prometheus・Alertmanager・Grafana・Alloy・ログ基盤・Tempo・OBI"]
+  L3["<b>入口</b><br/>Gateway API（Cilium）・cert-manager（自己署名 CA）・Tailscale Operator"]
+  L2["<b>GitOps</b><br/>Flux（SOPS で復号）: controllers → configs → monitoring / apps ・ Renovate"]
+  L1["<b>ネットワークと保存</b><br/>Cilium（kube-proxy 置換・LB-IPAM＋L2・Hubble）・local-path（約730GiB）"]
+  L0["<b>OS</b><br/>Talos 1.14 / Kubernetes 1.37（Image Factory: amd-ucode・realtek-firmware・NVMe の引数）"]
+  HW["<b>機材</b><br/>BOSGAME E2: Ryzen 5 3550H・メモリ 32GB・NVMe 1TB"]
+
+  L7 --- L6 --- L5 --- L4 --- L3 --- L2 --- L1 --- L0 --- HW
+
+  classDef done fill:#d9f2e3,stroke:#2e7d4f,color:#111
+  classDef todo fill:#fff4d6,stroke:#b7791f,color:#111
+  class L0,L1,L2,HW done
+  class L3,L4,L5,L6,L7 todo
 ```
+
+緑は導入済み、黄色は一部またはこれから（項目ごとの状態は下の「各層の構成」の表）。
 
 ## 4. 各層の構成
 

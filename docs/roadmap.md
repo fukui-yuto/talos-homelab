@@ -65,9 +65,9 @@ M6〜M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあ�
 - [x] **手順9 サンプルアプリ**（2026-11-30 コミット `4654d69`。busybox の httpd と CGI のメモ帳、`restricted`、`https://sample.home.arpa`）
   - ねらい: アプリ1つに必要な部品（Deployment・Service・PVC・HTTPRoute・証明書・Pod Security）を自分で揃える。
   - 完了の確認: `curl.exe -I https://sample.home.arpa` が 200。メモを書く → `kubectl -n sample delete pod -l app=sample` → 再作成後もメモが残る。手順11の通し確認で改めて見る。
-- [ ] **手順10 etcd バックアップ**（取得は 2026-11-30 に確認済み。スクリプト化と復元が残り）
+- [x] **手順10 etcd バックアップ**（2026-11-30: 復元を実機で確認 `c68a6bf`、スクリプト `42866b1`）
   - ねらい: Kubernetes の状態はすべて etcd にある、という仕組みの理解。
-  - 手順: `scripts/etcd-backup.ps1` を作る（スナップショットを `%USERPROFILE%\.talos-homelab\backup\` に日付付きで保存、14日より古いものを消す）→ [runbook 4.2](runbook.md#42-etcd-から復元する-) の復元を実際に通す。
+  - 手順: `scripts/etcd-backup.ps1` を作る（スナップショットを `%USERPROFILE%\.talos-homelab\backup\` に日付付きで保存、14日より古いものを消す）→ [runbook 4.2](runbook.md#42-etcd-から復元する-2026-11-30) の復元を実際に通す。
   - 完了: スナップショットができ、復元したクラスタで `kubectl get pods -A` が元どおり。runbook の 4章を ✅ にする。
 - [ ] **手順11 仕上げと作り直し訓練**
   - 手順: `talosctl reset` → [runbook 5](runbook.md#5-作り直すゼロから同じ状態へ-) の手順で作り直す。詰まった所を runbook と Wiki に書く。README のチェックリストを更新。
