@@ -20,6 +20,8 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
+  # ブランチに「最低公開日数を待っている」などの状態を付けるのに要る（無いと integration-unauthorized で中断）
+  statuses: write
 
 concurrency:
   group: renovate
