@@ -25,13 +25,14 @@ spec:
     crds:
       installMethod: helm
     priorityClassName: homelab-infra # 基盤向け（エージェントは DaemonSet）
+    # 実測: 起動直後 155Mi。TracingPolicy を読み込む（eBPF マップ）と 256Mi では OOMKilled になったので 384Mi。
     tetragon:
       resources:
         requests:
           cpu: 50m
-          memory: 160Mi
+          memory: 192Mi
         limits:
-          memory: 256Mi
+          memory: 384Mi
     # イベントを標準出力へ流す（kubectl logs で読める）。
     export:
       mode: stdout
