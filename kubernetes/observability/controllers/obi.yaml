@@ -1,0 +1,65 @@
+# OBI = OpenTelemetry eBPF Instrumentation（旧 Grafana Beyla。OpenTelemetry に寄贈された。v1.0.0 は 2026-10-30）。
+# アプリを書き換えずに、カーネルの eBPF で HTTP などのリクエストを見て OTLP のトレースを作る。
+# 配布元: https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation（イメージは ghcr.io の公式、チャートは OpenTelemetry 公式の helm-charts）。
+# eBPF を読み込むため privileged と hostPID が要る → 名前空間 obi は Pod Security を privileged にする。
+# 対象は namespace sample だけ。トレースは Alloy（OTLP/HTTP 4318）へ送り、Alloy が Tempo に渡す。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: obi
+  labels:
+    # eBPF のプログラムを読み込むのに特権が要る（restricted/baseline では動かない）
+    pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: open-telemetry
+  namespace: obi
+spec:
+  interval: 1h
+  url: https://open-telemetry.github.io/opentelemetry-helm-charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: obi
+  namespace: obi
+spec:
+  interval: 30m
+  timeout: 10m
+  releaseName: obi
+  chart:
+    spec:
+      chart: opentelemetry-ebpf-instrumentation
+      version: 0.16.4
+      sourceRef:
+        kind: HelmRepository
+        name: open-telemetry
+  values:
+    namespaceOverride: obi
+    preset: application
+    privileged: true
+    # アプリのリクエストに trace ヘッダを差し込む機能（NET_ADMIN などが要る）。
+    # 1サービスのトレースを見るだけなので使わない。
+    contextPropagation:
+      enabled: false
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+    config:
+      create: true
+      data:
+        attributes:
+          kubernetes:
+            enable: true
+        discovery:
+          instrument:
+            - k8s_namespace: sample
+        otel_traces_export:
+          endpoint: http://alloy.observability.svc:4318
+    env:
+      OTEL_EBPF_DISCOVERY_POLL_INTERVAL: 5s

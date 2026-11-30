@@ -18,6 +18,7 @@ try {
     --config-patch-control-plane '@talos/patches/common.yaml' `
     --config-patch-control-plane '@talos/patches/network.yaml' `
     --config-patch-control-plane '@talos/patches/disk.yaml' `
+    --config-patch-control-plane '@talos/patches/logging.yaml' `
     --output-types controlplane,talosconfig `
     --with-docs=false --with-examples=false `
     --output $out --force

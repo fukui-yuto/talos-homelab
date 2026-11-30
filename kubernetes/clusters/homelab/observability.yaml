@@ -1,0 +1,37 @@
+# 観測（ログ: Loki・Alloy・VictoriaLogs、トレース: Tempo・OBI）。Grafana と Prometheus（monitoring）が先に要る。
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: observability
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: monitoring
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  path: ./kubernetes/observability/controllers
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+# 観測の設定（Grafana のデータソースの ConfigMap など）。コントローラーが入ってから適用する。
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: observability-configs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: observability
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  path: ./kubernetes/observability/configs
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

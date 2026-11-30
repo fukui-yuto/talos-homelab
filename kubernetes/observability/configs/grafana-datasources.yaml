@@ -1,0 +1,61 @@
+# Grafana のデータソース（Loki・Tempo）。kube-prometheus-stack の Grafana のサイドカーが、
+# ラベル grafana_datasource: "1" の ConfigMap を namespace monitoring の中だけ探して読み込む
+# （サイドカーに NAMESPACE の指定が無いので、他の名前空間に置いても拾われない）。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasource-loki
+  namespace: monitoring
+  labels:
+    grafana_datasource: "1"
+data:
+  loki.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Loki
+        uid: loki
+        type: loki
+        access: proxy
+        url: http://loki.observability.svc:3100
+        jsonData:
+          maxLines: 1000
+          # ログ→トレース: 行の中の trace_id=... を Tempo へのリンクにする
+          derivedFields:
+            - name: trace_id
+              matcherRegex: 'trace_?[iI][dD]["=: ]+([0-9a-f]{32})'
+              url: '$${__value.raw}'
+              datasourceUid: tempo
+              urlDisplayLabel: Tempo でトレースを開く
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasource-tempo
+  namespace: monitoring
+  labels:
+    grafana_datasource: "1"
+data:
+  tempo.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Tempo
+        uid: tempo
+        type: tempo
+        access: proxy
+        url: http://tempo.observability.svc:3200
+        jsonData:
+          # トレース→ログ: Span の namespace・pod で Loki を引く
+          tracesToLogsV2:
+            datasourceUid: loki
+            spanStartTimeShift: "-5m"
+            spanEndTimeShift: "5m"
+            filterByTraceID: false
+            filterBySpanID: false
+            customQuery: false
+            tags:
+              - key: k8s.namespace.name
+                value: namespace
+              - key: k8s.pod.name
+                value: pod
+          nodeGraph:
+            enabled: true

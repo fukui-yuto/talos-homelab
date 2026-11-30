@@ -1,0 +1,19 @@
+# Talos のログをクラスタ内の Alloy に送る（M3-1）。どちらも 1行 1 JSON（json_lines）の TCP。
+# 送り先は Alloy の Service の固定 ClusterIP（kubernetes/observability/controllers/alloy.yaml の service.clusterIP）。
+# Talos 側は DNS でクラスタ内の名前を引けないので、IP で書く。Service の範囲 10.96.0.0/12 のうち、
+# 動的な割り当てに使われにくい下側（10.96.0.x）を静的に使う。
+# 再起動は要らない（apply-config がそのまま反映する）。送り先が落ちていても Talos は止まらない（再接続する）。
+
+# サービスのログ（machined・kubelet・etcd・containerd など）。ポート 5170
+machine:
+  logging:
+    destinations:
+      - endpoint: tcp://10.96.0.100:5170
+        format: json_lines
+---
+# カーネルのログ（dmesg）。ポート 5171。起動の最初期から取るなら kernel 引数 talos.logging.kernel=... も要るが、
+# それは次の起動のときだけ効くので、いまは KmsgLogConfig（実行中のノードに効く）だけにする。
+apiVersion: v1alpha1
+kind: KmsgLogConfig
+name: alloy
+url: tcp://10.96.0.100:5171/

@@ -1,0 +1,9 @@
+# 観測のコンポーネント（Loki・Tempo・Alloy・VictoriaLogs）は特権が要らないので restricted で動かす。
+# eBPF の OBI だけは特権が要るので、別の名前空間（obi）に分ける（obi/namespace.yaml）。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted

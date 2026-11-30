@@ -1,0 +1,114 @@
+# Loki（コミュニティ版チャート 21.2.3 / Loki 3.7.10）: 単一バイナリ（Monolithic）、保存は local-path の PVC（ファイルシステム）。
+# 保持は 7日、PVC は 20Gi。保持の削除は compactor が行う（retention_enabled）。
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: loki
+  namespace: observability
+spec:
+  interval: 30m
+  timeout: 10m
+  releaseName: loki
+  chart:
+    spec:
+      chart: loki
+      version: 21.2.3
+      sourceRef:
+        kind: HelmRepository
+        name: grafana-community
+  values:
+    deploymentMode: Monolithic
+
+    loki:
+      # 1テナントだけなので認証は使わない（Grafana からも X-Scope-OrgID なしで読む）
+      auth_enabled: false
+      commonConfig:
+        replication_factor: 1
+      storage:
+        type: filesystem
+      schemaConfig:
+        configs:
+          - from: "2024-04-01"
+            store: tsdb
+            object_store: filesystem
+            schema: v13
+            index:
+              prefix: index_
+              period: 24h
+      limits_config:
+        # 保持 7日。これより古い行は取り込みも拒否する
+        retention_period: 168h
+        reject_old_samples: true
+        reject_old_samples_max_age: 168h
+        # 1ストリームの暴走で PVC（20Gi）を食い尽くさないための上限
+        ingestion_rate_mb: 8
+        ingestion_burst_size_mb: 16
+        max_global_streams_per_user: 5000
+        volume_enabled: true
+      compactor:
+        working_directory: /var/loki/retention
+        retention_enabled: true
+        delete_request_store: filesystem
+        retention_delete_delay: 2h
+      pattern_ingester:
+        enabled: false
+
+    singleBinary:
+      replicas: 1
+      persistence:
+        enabled: true
+        size: 20Gi
+        storageClass: local-path
+      podDisruptionBudget:
+        enabled: false
+      resources:
+        requests:
+          cpu: 100m
+          memory: 384Mi
+        limits:
+          memory: 1Gi
+
+    # 単一バイナリではキャッシュ・ゲートウェイ・カナリア・テストは要らない（メモリの節約）
+    chunksCache:
+      enabled: false
+    resultsCache:
+      enabled: false
+    gateway:
+      enabled: false
+    lokiCanary:
+      enabled: false
+    test:
+      enabled: false
+    memberlist:
+      enabled: false
+    ruler:
+      enabled: false
+    # Prometheus が自分のメトリクスを拾う（ダッシュボード用）
+    monitoring:
+      serviceMonitor:
+        enabled: true
+
+    # 単一バイナリ以外の構成は 0（チャートの既定は 3 で、両方あるとエラーになる）
+    backend:
+      replicas: 0
+    read:
+      replicas: 0
+    write:
+      replicas: 0
+    ingester:
+      replicas: 0
+    querier:
+      replicas: 0
+    queryFrontend:
+      replicas: 0
+    queryScheduler:
+      replicas: 0
+    distributor:
+      replicas: 0
+    compactor:
+      replicas: 0
+    indexGateway:
+      replicas: 0
+    sidecar:
+      rules:
+        enabled: false

@@ -1,0 +1,47 @@
+# VictoriaLogs（チャート victoria-logs-single 0.13.13 / v1.54.0）: M3-2 の比較用。Loki と同じログを Alloy から受ける。
+# 比較が終わったら、採用しなかった方（このファイルか loki.yaml）を Git から消して Flux に prune させる（Wiki: loki-vs-victorialogs）。
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: victoria-metrics
+  namespace: observability
+spec:
+  interval: 1h
+  # VictoriaMetrics 公式のチャートリポジトリ
+  url: https://victoriametrics.github.io/helm-charts/
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: victoria-logs
+  namespace: observability
+spec:
+  interval: 30m
+  timeout: 10m
+  releaseName: victoria-logs
+  chart:
+    spec:
+      chart: victoria-logs-single
+      version: 0.13.13
+      sourceRef:
+        kind: HelmRepository
+        name: victoria-metrics
+  values:
+    server:
+      # Service 名を victoria-logs にそろえる（既定だと長くなる）
+      fullnameOverride: victoria-logs
+      retentionPeriod: 7d
+      # 保持の日数とは別に、ディスクの使用量でも上限をかける（PVC 20Gi のうち 16GiB まで）
+      retentionDiskSpaceUsage: 16
+      persistentVolume:
+        enabled: true
+        size: 20Gi
+        storageClassName: local-path
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 512Mi
+      serviceMonitor:
+        enabled: true

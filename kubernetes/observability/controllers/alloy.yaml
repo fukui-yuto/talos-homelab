@@ -1,0 +1,245 @@
+# Grafana Alloy（チャート 1.16.0 / Alloy v1.22.0）: DaemonSet で集める窓口。
+#  1. Pod のログ: Kubernetes API 経由（loki.source.kubernetes）で読む。hostPath が要らないので restricted のまま動く。
+#  2. Talos のログ: machined のサービスログ（TCP 5170）と kernel ログ（TCP 5171）を JSON lines で受ける。
+#     送り元は Talos（talos/patches/logging.yaml）。ノード側（Talos）は DNS で名前を引けないので、
+#     Alloy の Service に固定の ClusterIP（10.96.0.100。Service の範囲 10.96.0.0/12 のうち静的に割り当てる下側）を付ける。
+#  3. トレース: OBI などから OTLP（4317/4318）を受けて Tempo へ送る。
+# ログの送り先は Loki（本採用）と VictoriaLogs（M3-2 の比較用。比較が終わったら片方を消す）。
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: alloy
+  namespace: observability
+spec:
+  interval: 30m
+  timeout: 10m
+  releaseName: alloy
+  chart:
+    spec:
+      chart: alloy
+      version: 1.16.0
+      sourceRef:
+        kind: HelmRepository
+        name: grafana
+  values:
+    controller:
+      type: daemonset
+    crds:
+      create: false
+
+    alloy:
+      # otelcol.receiver.tcplog などを使うために実験機能も許す
+      stabilityLevel: experimental
+      enableReporting: false
+      extraEnv:
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+      extraPorts:
+        - name: otlp-grpc
+          port: 4317
+          targetPort: 4317
+          protocol: TCP
+        - name: otlp-http
+          port: 4318
+          targetPort: 4318
+          protocol: TCP
+        - name: talos-service
+          port: 5170
+          targetPort: 5170
+          protocol: TCP
+        - name: talos-kernel
+          port: 5171
+          targetPort: 5171
+          protocol: TCP
+      securityContext:
+        allowPrivilegeEscalation: false
+        runAsNonRoot: true
+        runAsUser: 473
+        runAsGroup: 473
+        capabilities:
+          drop: ["ALL"]
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 384Mi
+      configMap:
+        content: |
+          // ---------- Pod のログ ----------
+          discovery.kubernetes "pods" {
+            role = "pod"
+            // 自分のノードの Pod だけ（DaemonSet で重ならないように）
+            selectors {
+              role  = "pod"
+              field = "spec.nodeName=" + coalesce(sys.env("NODE_NAME"), "")
+            }
+          }
+
+          discovery.relabel "pods" {
+            targets = discovery.kubernetes.pods.targets
+            // ラベルは増やさない（カーディナリティ対策）: namespace・pod・container・app だけ
+            rule {
+              source_labels = ["__meta_kubernetes_namespace"]
+              target_label  = "namespace"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_pod_name"]
+              target_label  = "pod"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_pod_container_name"]
+              target_label  = "container"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_label_app"]
+              separator     = ";"
+              regex         = "([^;]+).*|;(.+)"
+              replacement   = "$1$2"
+              target_label  = "app"
+            }
+          }
+
+          loki.source.kubernetes "pods" {
+            targets       = discovery.relabel.pods.output
+            // 再起動のたびに古いログを読み直して「古すぎる」で弾かれないように、末尾から
+            tail_from_end = true
+            forward_to    = [loki.write.default.receiver]
+          }
+
+          // ---------- Talos のログ ----------
+          // machined などのサービスログ。1行が JSON（msg / talos-level / talos-service / talos-time）。
+          otelcol.receiver.tcplog "talos_service" {
+            listen_address = "0.0.0.0:5170"
+            output {
+              logs = [otelcol.exporter.loki.talos_service.input]
+            }
+          }
+          otelcol.exporter.loki "talos_service" {
+            forward_to = [loki.process.talos_service.receiver]
+          }
+          loki.process "talos_service" {
+            // otelcol.exporter.loki は元の1行を JSON の body に入れる
+            stage.json {
+              expressions = { body = "body" }
+            }
+            stage.json {
+              source      = "body"
+              expressions = {
+                msg     = "msg",
+                level   = "\"talos-level\"",
+                service = "\"talos-service\"",
+                ts      = "\"talos-time\"",
+              }
+            }
+            stage.timestamp {
+              source = "ts"
+              format = "RFC3339Nano"
+            }
+            stage.static_labels {
+              values = { job = "talos", namespace = "talos" }
+            }
+            stage.labels {
+              values = { level = "", service = "" }
+            }
+            stage.output {
+              source = "msg"
+            }
+            forward_to = [loki.write.default.receiver]
+          }
+
+          // kernel のログ（KmsgLogConfig）。msg / priority / facility / talos-level / talos-time
+          otelcol.receiver.tcplog "talos_kernel" {
+            listen_address = "0.0.0.0:5171"
+            output {
+              logs = [otelcol.exporter.loki.talos_kernel.input]
+            }
+          }
+          otelcol.exporter.loki "talos_kernel" {
+            forward_to = [loki.process.talos_kernel.receiver]
+          }
+          loki.process "talos_kernel" {
+            stage.json {
+              expressions = { body = "body" }
+            }
+            stage.json {
+              source      = "body"
+              expressions = {
+                msg      = "msg",
+                level    = "\"talos-level\"",
+                facility = "facility",
+                ts       = "\"talos-time\"",
+              }
+            }
+            stage.timestamp {
+              source = "ts"
+              format = "RFC3339Nano"
+            }
+            stage.static_labels {
+              values = { job = "talos", namespace = "talos", service = "kernel" }
+            }
+            stage.labels {
+              values = { level = "", facility = "" }
+            }
+            stage.output {
+              source = "msg"
+            }
+            forward_to = [loki.write.default.receiver]
+          }
+
+          // ---------- 送り先 ----------
+          loki.write "default" {
+            endpoint {
+              url = "http://loki.observability.svc:3100/loki/api/v1/push"
+            }
+            // M3-2 の比較用: 同じログを VictoriaLogs の Loki 互換の受け口にも送る
+            endpoint {
+              url = "http://victoria-logs.observability.svc:9428/insert/loki/api/v1/push"
+            }
+          }
+
+          // ---------- トレース（OTLP）→ Tempo ----------
+          otelcol.receiver.otlp "default" {
+            grpc {
+              endpoint = "0.0.0.0:4317"
+            }
+            http {
+              endpoint = "0.0.0.0:4318"
+            }
+            output {
+              traces = [otelcol.processor.batch.default.input]
+            }
+          }
+          otelcol.processor.batch "default" {
+            output {
+              traces = [otelcol.exporter.otlp.tempo.input]
+            }
+          }
+          otelcol.exporter.otlp "tempo" {
+            client {
+              endpoint = "tempo.observability.svc:4317"
+              tls {
+                insecure = true
+              }
+            }
+          }
+
+    configReloader:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 64Mi
+
+    service:
+      clusterIP: 10.96.0.100
+      # シングルノードなので、同じノードの Alloy だけに届ける（Talos からの送り先がぶれない）
+      internalTrafficPolicy: Local
+
+    serviceMonitor:
+      enabled: true
