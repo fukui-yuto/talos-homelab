@@ -18,3 +18,10 @@ kind: KubeNodeConfig
 taints:
   node-role.kubernetes.io/control-plane:
     $patch: delete
+---
+# kubelet の serving 証明書を CSR で発行させる（metrics-server が TLS を検証できるように）。
+# CSR は kubelet-serving-cert-approver が自動で承認する（kubernetes/infrastructure/controllers/metrics-server）。
+apiVersion: v1alpha1
+kind: KubeletConfig
+config:
+  serverTLSBootstrap: true

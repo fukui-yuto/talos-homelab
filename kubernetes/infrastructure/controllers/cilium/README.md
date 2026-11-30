@@ -10,7 +10,7 @@
 $env:KUBECONFIG = "$HOME\.talos-homelab\kubeconfig"
 kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.3/standard-install.yaml
 helm repo add cilium https://helm.cilium.io/
-helm install cilium cilium/cilium --version 1.20.5 --namespace kube-system -f kubernetes\infrastructure\cilium\values.yaml
+helm install cilium cilium/cilium --version 1.20.5 --namespace kube-system -f kubernetes\infrastructure\controllers\cilium\values.yaml
 kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg status --brief   # OK
 ```
 

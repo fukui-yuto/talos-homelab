@@ -1,4 +1,5 @@
-# 基盤（CNI・CRD・ストレージ・証明書など）。monitoring と apps はこれに依存させる。
+# 基盤は 2 段: コントローラーと CRD（infrastructure）→ それを使う設定（infrastructure-configs）。
+# monitoring と apps は infrastructure-configs に依存させる。
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -8,7 +9,29 @@ spec:
   interval: 10m
   retryInterval: 1m
   timeout: 10m
-  path: ./kubernetes/infrastructure
+  path: ./kubernetes/infrastructure/controllers
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infrastructure-configs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: infrastructure
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  path: ./kubernetes/infrastructure/configs
   prune: true
   wait: true
   sourceRef:

@@ -1,0 +1,20 @@
+# LoadBalancer に配る IP（家の LAN。ルーターの DHCP の範囲と重ならない所）
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: home-lan
+spec:
+  blocks:
+    - start: 192.168.210.240
+      stop: 192.168.210.249
+---
+# その IP を ARP で LAN に知らせる（ノード 1 台なので nodeSelector は付けない）
+apiVersion: cilium.io/v2alpha1
+kind: CiliumL2AnnouncementPolicy
+metadata:
+  name: home-lan
+spec:
+  interfaces:
+    - ^eno1$
+  externalIPs: true
+  loadBalancerIPs: true

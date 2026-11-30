@@ -1,0 +1,9 @@
+# コントローラーと CRD。設定（CR）は ../configs に置き、Flux で後から適用する。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - gateway-api
+  - cilium
+  - local-path
+  - cert-manager
+  - metrics-server

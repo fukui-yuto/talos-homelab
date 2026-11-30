@@ -1,0 +1,7 @@
+# controllers の CRD を使う設定。Flux では infrastructure（controllers）の後に適用する。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - cilium
+  - cert-manager
+  - gateway
