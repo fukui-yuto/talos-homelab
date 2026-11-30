@@ -1,0 +1,44 @@
+# Cilium 1.20.5 の helm values。
+# 手順5で helm から手動で入れ、手順6で Flux の HelmRelease が同じ値で引き継ぐ。
+# Talos 向けの値は https://docs.siderolabs.com/kubernetes-guides/cni/deploying-cilium に合わせた。
+
+ipam:
+  mode: kubernetes
+
+# kube-proxy なし。API サーバーへは KubePrism（各ノードの 127.0.0.1:7445）経由でつなぐ
+kubeProxyReplacement: true
+k8sServiceHost: localhost
+k8sServicePort: 7445
+
+# Talos は cgroup を自前でマウントしていて、SYS_MODULE を許さない
+securityContext:
+  capabilities:
+    ciliumAgent: [CHOWN, KILL, NET_ADMIN, NET_RAW, IPC_LOCK, SYS_ADMIN, SYS_RESOURCE, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    cleanCiliumState: [NET_ADMIN, SYS_ADMIN, SYS_RESOURCE]
+cgroup:
+  autoMount:
+    enabled: false
+  hostRoot: /sys/fs/cgroup
+
+# ノード 1 台なので operator も 1 つ
+operator:
+  replicas: 1
+
+# LoadBalancer の IP を家の LAN に出す（IP プールと L2 のポリシーは手順7で置く）
+l2announcements:
+  enabled: true
+externalIPs:
+  enabled: true
+
+# 入口は Gateway API（CRD は Gateway API v1.6.3 を先に入れる）
+gatewayAPI:
+  enabled: true
+  enableAlpn: true
+  enableAppProtocol: true
+
+hubble:
+  enabled: true
+  relay:
+    enabled: true
+  ui:
+    enabled: true
