@@ -2,7 +2,7 @@
 # アプリを書き換えずに、カーネルの eBPF で HTTP などのリクエストを見て OTLP のトレースを作る。
 # 配布元: https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation（イメージは ghcr.io の公式、チャートは OpenTelemetry 公式の helm-charts）。
 # eBPF を読み込むため privileged と hostPID が要る → 名前空間 obi は Pod Security を privileged にする。
-# 対象は namespace sample だけ。トレースは Alloy（OTLP/HTTP 4318）へ送り、Alloy が Tempo に渡す。
+# 対象は namespace sample と gatus。トレースは Alloy（OTLP/HTTP 4318）へ送り、Alloy が Tempo に渡す。
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -75,6 +75,9 @@ spec:
         discovery:
           instrument:
             - k8s_namespace: sample
+            # Gatus（Go の常駐 HTTP サーバー + PostgreSQL）。busybox httpd は接続ごとに fork して
+            # すぐ終わるため OBI がスパンを作れなかった。常駐型のアプリで HTTP と SQL のトレースを見る。
+            - k8s_namespace: gatus
         otel_traces_export:
           endpoint: http://alloy.observability.svc:4318
         # メトリクスは OTLP では送らない（チャートの既定は ノードの IP:4318 で、受け手が無く失敗し続ける）。
