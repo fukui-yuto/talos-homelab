@@ -1,7 +1,61 @@
 # talos-homelab
 
+[![validate](https://github.com/fukui-yuto/talos-homelab/actions/workflows/validate.yml/badge.svg)](https://github.com/fukui-yuto/talos-homelab/actions/workflows/validate.yml)
+[![secret-scan](https://github.com/fukui-yuto/talos-homelab/actions/workflows/secret-scan.yml/badge.svg)](https://github.com/fukui-yuto/talos-homelab/actions/workflows/secret-scan.yml)
+
 ミニPC 1台に [Talos Linux](https://www.talos.dev/) を入れて Kubernetes を動かす、学習用ホームラボの構成リポジトリです。
-Flux（GitOps）がこのリポジトリを見てクラスタに反映します。
+Flux（GitOps）がこのリポジトリを見てクラスタに反映します。**ノードを消してから全部が元どおりに動くまで約20分**で作り直せることを、実機で確かめています。
+
+## 全体像
+
+```mermaid
+flowchart LR
+  subgraph PC["Windows PC（操作端末）"]
+    tc["talosctl / kubectl / flux"]
+    age["age の秘密鍵"]
+    bk["etcd スナップショット"]
+  end
+  gh[("GitHub<br/>このリポジトリ")]
+  subgraph E2["BOSGAME E2 — Talos Linux 1.14（シングルノード）"]
+    direction TB
+    flux["Flux<br/>（読み取り専用 Deploy Key、SOPS 復号）"]
+    subgraph infra["基盤"]
+      cilium["Cilium<br/>kube-proxy なし・LB-IPAM・L2"]
+      gw["Gateway API<br/>*.home.arpa :443"]
+      cm["cert-manager<br/>自己署名 CA"]
+      lp["local-path<br/>Talos のユーザーボリューム"]
+    end
+    mon["kube-prometheus-stack<br/>Prometheus・Grafana"]
+    app["サンプルアプリ<br/>PVC＋HTTPRoute"]
+  end
+  browser["LAN のブラウザ"]
+
+  tc -- "machine config（API のみ、SSH なし）" --> E2
+  tc -- "git push" --> gh
+  gh -- "pull（1分ごと）" --> flux
+  flux --> infra & mon & app
+  browser -- "https://grafana.home.arpa<br/>https://sample.home.arpa" --> gw
+  gw --> mon & app
+  cm -. "ワイルドカード証明書" .-> gw
+  E2 -. "talosctl etcd snapshot" .-> bk
+```
+
+![Grafana のクラスタ全体のダッシュボード](docs/images/grafana-cluster.png)
+
+## 見どころ（実機で起きた問題と解き方）
+
+| 問題 | 原因 | 解き方 | 記録 |
+|---|---|---|---|
+| etcd が Preparing のまま進まず、XFS が壊れる | Crucial P2（NVMe）が WRITE_ZEROES でタイムアウトする | Image Factory の schematic にカーネル引数を足したイメージで入れ直した | [Wiki](.claude/wiki/patterns/crucial-p2-write-zeroes.md) |
+| USB メモリなしで OS を入れ替えたい | Talos はメンテナンスモードで起動する必要がある | 既存の Linux から Talos の kernel/initramfs を kexec で起動した | [Wiki](.claude/wiki/patterns/kexec-remote-install.md) |
+| 作り直したら起動しない・ノードを見失う | 素の `talosctl reset` はブート領域まで消す。STATE を消すと固定 IP の設定も消える | 消すパーティションをラベルで指定し、DHCP の IP をポート 50000 で探す | [runbook 5](docs/runbook.md#5-作り直すゼロから同じ状態へ-2026-11-30約20分) |
+| Flux の Deploy Key が PAT の失効で止まる心配 | `flux bootstrap github` の Deploy Key は PAT にひもづく | 自前の SSH 鍵を読み取り専用の Deploy Key にし、PAT を使わずに入れ直す方式にした | [runbook 5.1](docs/runbook.md#51-flux-を入れ直す-2026-11-30pat-なし) |
+| metrics-server に `--kubelet-insecure-tls` を使いたくない | kubelet の証明書が自己署名 | `serverTLSBootstrap` と CSR の自動承認で、kubelet の証明書をクラスタの CA で発行した | [talos/patches/common.yaml](talos/patches/common.yaml) |
+
+ほかにも、壊して確かめた運用の手順があります。
+
+- etcd をスナップショットから復元する（約6分）: [runbook 4.2](docs/runbook.md#42-etcd-から復元する-2026-11-30)
+- PVC のデータが Pod を消しても残ることを確かめる: [サンプルアプリ](kubernetes/apps/sample/app.yaml)
 
 ## 機材と構成
 
@@ -34,7 +88,7 @@ kubernetes/clusters/        Flux の入口（段ごとの Kustomization）
 kubernetes/infrastructure/  CNI・ストレージ・証明書・Gateway など基盤
 kubernetes/monitoring/      監視
 kubernetes/apps/            アプリケーション
-scripts/                    この PC から使う PowerShell（電源操作、設定の生成）
+scripts/                    この PC から使うスクリプト（電源操作、設定の生成、etcd のバックアップ、検査）
 ```
 
 ## 秘密情報の扱い
@@ -52,6 +106,8 @@ scripts/                    この PC から使う PowerShell（電源操作、�
 | コミット前 | `.githooks/pre-commit` → `scripts/check-secrets.sh` | 秘密のファイル名・平文の `kind: Secret`・未暗号化の `*.sops.yaml`・Talos の生成設定・秘密鍵・gitleaks（`.gitleaks.toml`） |
 | push 前 | `.githooks/pre-push` | 送るコミットすべてに同じ検査（フックを飛ばしたコミットも止める） |
 | GitHub Actions | `.github/workflows/secret-scan.yml` | 全履歴に同じ検査（push・PR・毎週） |
+
+マニフェストは `.github/workflows/validate.yml` で、Flux の各入口を `kustomize build` して `kubeconform`（strict、CRD は CRDs-catalog のスキーマ）で検査しています。手元では `bash scripts/validate-manifests.sh` で同じ検査ができます。
 | GitHub | secret scanning と push protection | 既知の SaaS トークンを含む push を GitHub 側で拒否 |
 
 クローンしたら `pwsh scripts/setup-hooks.ps1` でフックを有効にしてください（gitleaks が必要）。
