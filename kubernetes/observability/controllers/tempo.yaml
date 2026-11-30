@@ -17,6 +17,8 @@ spec:
         kind: HelmRepository
         name: grafana-community
   values:
+    # 基盤向けの優先度（親が作った PriorityClass）
+    priorityClassName: homelab-infra
     tempo:
       reportingEnabled: false
       retention: 168h

@@ -39,6 +39,7 @@ spec:
   values:
     namespaceOverride: obi
     preset: application
+    priorityClassName: homelab-infra
     privileged: true
     # アプリのリクエストに trace ヘッダを差し込む機能（NET_ADMIN などが要る）。
     # 1サービスのトレースを見るだけなので使わない。

@@ -55,6 +55,8 @@ spec:
 
     singleBinary:
       replicas: 1
+      # 基盤向けの優先度（親が作った PriorityClass）
+      priorityClassName: homelab-infra
       persistence:
         enabled: true
         size: 20Gi

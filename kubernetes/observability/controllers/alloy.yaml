@@ -24,6 +24,8 @@ spec:
   values:
     controller:
       type: daemonset
+      # 基盤向けの優先度（親が作った PriorityClass）
+      priorityClassName: homelab-infra
     crds:
       create: false
 

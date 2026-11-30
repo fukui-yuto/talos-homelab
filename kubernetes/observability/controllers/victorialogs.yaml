@@ -30,6 +30,7 @@ spec:
     server:
       # Service 名を victoria-logs にそろえる（既定だと長くなる）
       fullnameOverride: victoria-logs
+      priorityClassName: homelab-infra
       retentionPeriod: 7d
       # 保持の日数とは別に、ディスクの使用量でも上限をかける（PVC 20Gi のうち 16GiB まで）
       retentionDiskSpaceUsage: 16
