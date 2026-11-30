@@ -7,15 +7,17 @@ metadata:
   namespace: gatus
 spec:
   instances: 1
+  # アプリ向け（DB を使うアプリと同じ階級）
+  priorityClassName: homelab-apps
   storage:
     storageClass: local-path
     size: 2Gi
   resources:
     requests:
-      cpu: 50m
-      memory: 256Mi
+      cpu: 20m
+      memory: 128Mi
     limits:
-      memory: 512Mi
+      memory: 384Mi
   bootstrap:
     initdb:
       database: gatus

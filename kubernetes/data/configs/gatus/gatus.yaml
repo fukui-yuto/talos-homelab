@@ -54,6 +54,7 @@ spec:
       labels:
         app: gatus
     spec:
+      priorityClassName: homelab-apps
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
@@ -81,9 +82,9 @@ spec:
           resources:
             requests:
               cpu: 10m
-              memory: 32Mi
+              memory: 16Mi
             limits:
-              memory: 128Mi
+              memory: 48Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

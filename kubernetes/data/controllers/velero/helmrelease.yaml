@@ -39,16 +39,19 @@ spec:
         volumeMounts:
           - mountPath: /target
             name: plugins
+    # 基盤向け。メモリは実測（サーバー 67Mi、エージェント 22Mi）をもとに、エージェントは Kopia が動く間の増加を見込む
+    priorityClassName: homelab-infra
     resources:
       requests:
-        cpu: 50m
-        memory: 128Mi
+        cpu: 20m
+        memory: 96Mi
       limits:
-        memory: 512Mi
+        memory: 192Mi
     nodeAgent:
+      priorityClassName: homelab-infra
       resources:
         requests:
-          cpu: 50m
-          memory: 128Mi
+          cpu: 20m
+          memory: 48Mi
         limits:
-          memory: 768Mi
+          memory: 512Mi

@@ -19,12 +19,14 @@ spec:
   upgrade:
     crds: CreateReplace
   values:
+    # 基盤向け（逼迫したときに先に追い出されない）。メモリは実測 41Mi をもとに上限 128Mi
+    priorityClassName: homelab-infra
     resources:
       requests:
-        cpu: 50m
-        memory: 128Mi
+        cpu: 20m
+        memory: 48Mi
       limits:
-        memory: 256Mi
+        memory: 128Mi
 ---
 # Barman Cloud プラグイン v0.16.0（チャート 0.9.0）。CNPG のバックアップは、
 # 組み込みの barmanObjectStore ではなくこのプラグインが現行の推奨（公式ドキュメント）。
@@ -51,9 +53,11 @@ spec:
   upgrade:
     crds: CreateReplace
   values:
+    # 実測 17Mi をもとに上限 64Mi
+    priorityClassName: homelab-infra
     resources:
       requests:
-        cpu: 20m
-        memory: 64Mi
+        cpu: 10m
+        memory: 24Mi
       limits:
-        memory: 128Mi
+        memory: 64Mi
