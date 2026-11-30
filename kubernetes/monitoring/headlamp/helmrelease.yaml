@@ -31,7 +31,7 @@ spec:
     # 版を上げるとき: Artifact Hub の headlamp_flux の archive-url と archive-checksum に合わせる。
     initContainers:
       - name: install-flux-plugin
-        image: docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+        image: docker.io/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
         env:
           - name: PLUGIN_URL
             value: https://github.com/headlamp-k8s/plugins/releases/download/flux-0.8.0/headlamp-k8s-flux-0.8.0.tar.gz
