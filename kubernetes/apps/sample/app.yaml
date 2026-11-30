@@ -7,6 +7,8 @@ metadata:
   name: sample
   labels:
     pod-security.kubernetes.io/enforce: restricted
+    # M4-3: :latest 禁止と requests 必須の ValidatingAdmissionPolicy の対象にする
+    homelab.dev/policy: enforced
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
