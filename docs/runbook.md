@@ -153,34 +153,54 @@ EPHEMERAL（`/var`）を消してもユーザーボリューム `local-path`（P
 
 今は手段がない（ロードマップの Velero / VolSync で入れる予定。[roadmap.md](roadmap.md)）。大事なデータは置かない。
 
-## 5. 作り直す（ゼロから同じ状態へ） 📝
+## 5. 作り直す（ゼロから同じ状態へ） ✅（2026-11-30、約20分）
 
-学習の目的は「壊して作り直せる」こと。手順は次のとおり。初めて通しで成功したら、かかった時間と詰まった点をここに書く。
+学習の目的は「壊して作り直せる」こと。2026-11-30 に通しで成功した手順（reset から全部 Ready まで約20分。うち IP を探すのに約10分かかった）。
 
-1. **消す**: `talosctl -n 192.168.210.13 reset --graceful=false --reboot`（ディスクを消してメンテナンスモードで起動し直す。PVC のデータも消える）
-   - 立ち上がらないときは USB の ISO で起動する（[talos/README.md](../talos/README.md#image-factory)。抜き忘れに注意: [Wiki](../.claude/wiki/patterns/talos-usb-halt-if-installed.md)）
-2. **設定を入れる**: [talos/README.md の「設定の生成と適用」](../talos/README.md#設定の生成と適用) の「初回」をそのまま行う（`apply-config --insecure` → `bootstrap` → `kubeconfig`）
-3. **Cilium と CRD**: [Cilium の README](../kubernetes/infrastructure/controllers/cilium/README.md#初回手動のインストール) のとおり helm で入れる（Flux より前に CNI が要る）
+1. **消す**: STATE（machine config）・EPHEMERAL（`/var`・etcd・イメージ）・`u-local-path`（PVC のデータ）だけを消す。インストール済みの Talos とブート領域は残るので、USB なしでメンテナンスモードで起動し直す。
+   ```powershell
+   talosctl -n 192.168.210.13 reset --graceful=false --reboot --system-labels-to-wipe=STATE --system-labels-to-wipe=EPHEMERAL --system-labels-to-wipe=u-local-path --wait=false
+   ```
+   - **素の `talosctl reset` は使わない**: 既定の `--wipe-mode all` はディスク全体（ブート領域も）を消すので、USB の ISO を挿さないと起動しなくなる（[talos/README.md](../talos/README.md#image-factory)。抜き忘れに注意: [Wiki](../.claude/wiki/patterns/talos-usb-halt-if-installed.md)）。
+   - **IP が変わる**: STATE を消すと固定 IP の設定も消えるので、メンテナンスモードでは DHCP のアドレスになる（2026-11-30 は `192.168.210.96`）。ARP の表は古い値が残っていて当てにならないので、ポート 50000 を探す:
+     ```powershell
+     1..254 | ForEach-Object -Parallel { $ip="192.168.210.$_"; $c=New-Object Net.Sockets.TcpClient; try { if($c.ConnectAsync($ip,50000).Wait(800) -and $c.Connected){ $ip } } catch {} finally { $c.Dispose() } } -ThrottleLimit 64
+     ```
+2. **設定を入れる**: `.\scripts\gen-config.ps1` → `talosctl apply-config --insecure -n <DHCP の IP> -e <DHCP の IP> --file $HOME\.talos-homelab\controlplane.yaml`。適用すると固定 IP（.13）に戻るので、以降は .13 で `bootstrap` → `kubeconfig`（[talos/README.md](../talos/README.md#設定の生成と適用)）。
+3. **Cilium と CRD**: [Cilium の README](../kubernetes/infrastructure/controllers/cilium/README.md#初回手動のインストール) のとおり helm で入れる（Flux より前に CNI が要る）。
+   - `kubectl exec` / `logs` が `remote error: tls: internal error` になるのは、kubelet の serving 証明書の CSR が未承認だから。承認する仕組み（kubelet-serving-cert-approver）は Flux が後で入れるので、それまでは手で承認する: `kubectl get csr -o name | ForEach-Object { kubectl certificate approve $_ }`
 4. **Flux**: 下の 5.1
-5. **待つ**: `flux get kustomizations -A` が全部 Ready になるまで。`kubectl get pods -A` で全部 Running を確かめる
+5. **待つ**: `flux get kustomizations -A` が全部 Ready になるまで（2026-11-30 は約3分）。`kubectl get pods -A` で全部 Running を確かめる
 6. **PC 側**: 名前解決と CA の信頼（6 章）。CA は作り直すと別物になるので入れ直す
 
-### 5.1 Flux を入れ直す 📝
+### 5.1 Flux を入れ直す ✅（2026-11-30、PAT なし）
 
-リポジトリには `kubernetes/clusters/homelab/flux-system/` が既にあるので、同じパスで bootstrap すれば続きから動く。
+PAT を使わず、**自分で作った SSH 鍵を読み取り専用の Deploy Key にして**、リポジトリにある Flux の部品と同期の設定をそのまま適用する。`flux bootstrap` はリポジトリへの書き込み（と PAT）が要るが、`kubernetes/clusters/homelab/flux-system/` が既にあるので不要。鍵の秘密側はリポジトリの外（`%USERPROFILE%\.talos-homelab\flux-deploy-key`）に置く。
 
 ```powershell
 # age の秘密鍵を Secret にする（キー名は .agekey で終わること）
 kubectl create namespace flux-system
 kubectl -n flux-system create secret generic sops-age --from-file=age.agekey="$env:APPDATA\sops\age\keys.txt"
 
-# GitHub の PAT（Administration: write を一時的に）を環境変数に入れて bootstrap
-$env:GITHUB_TOKEN = Read-Host -AsSecureString | ConvertFrom-SecureString -AsPlainText
-flux bootstrap github --owner=fukui-yuto --repository=talos-homelab --personal --branch=main --path=kubernetes/clusters/homelab --token-auth=false --read-write-key=false
-Remove-Item Env:GITHUB_TOKEN
+# Flux の部品（CRD とコントローラー）。1回目は CRD がまだ無いので GitRepository/Kustomization だけ失敗する → もう一度流す
+kubectl apply --server-side -k kubernetes/clusters/homelab/flux-system
+kubectl apply --server-side -k kubernetes/clusters/homelab/flux-system
+
+# Git の認証（鍵と GitHub の known_hosts を Secret flux-system に入れる）
+flux create secret git flux-system --url=ssh://git@github.com/fukui-yuto/talos-homelab --private-key-file="$HOME\.talos-homelab\flux-deploy-key"
+flux reconcile source git flux-system
 ```
 
-- 注意（未確認）: Flux の公式ドキュメントには「Deploy Key は bootstrap に使った PAT にひもづき、PAT を消す・期限が切れると Deploy Key も動かなくなる」とある。設計書では「PAT は使い終わったら失効させる」としているので、**失効後も同期が続くかを確かめる**（[roadmap.md](roadmap.md) の手順 R0）。続かない場合は、自分で作った鍵を Deploy Key に登録して `flux bootstrap git --private-key-file` を使うか、GitHub App にする。
+鍵を作り直すとき（鍵を無くした・漏れた）は Bash で:
+
+```bash
+ssh-keygen -q -t ed25519 -N '' -C flux-talos-homelab -f ~/.talos-homelab/flux-deploy-key
+GH_TOKEN=$(gh auth token --user fukui-yuto) gh repo deploy-key add ~/.talos-homelab/flux-deploy-key.pub -R fukui-yuto/talos-homelab --title "flux-system (homelab, 自前の鍵)"
+GH_TOKEN=$(gh auth token --user fukui-yuto) gh repo deploy-key list -R fukui-yuto/talos-homelab   # 古い鍵は delete で消す
+```
+
+- 以前の `flux bootstrap github` が作った Deploy Key は、bootstrap に使った PAT にひもづく（PAT を失効させると止まる、と Flux の文書にある）。この方法なら PAT を使わないので、その心配がない（[roadmap.md](roadmap.md) の R0）。
+- Flux の版を上げるときは `flux install --export > kubernetes/clusters/homelab/flux-system/gotk-components.yaml` で書き出して push する。
 
 ## 6. Windows PC 側の準備
 

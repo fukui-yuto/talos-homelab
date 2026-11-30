@@ -69,13 +69,13 @@ M6〜M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあ�
   - ねらい: Kubernetes の状態はすべて etcd にある、という仕組みの理解。
   - 手順: `scripts/etcd-backup.ps1` を作る（スナップショットを `%USERPROFILE%\.talos-homelab\backup\` に日付付きで保存、14日より古いものを消す）→ [runbook 4.2](runbook.md#42-etcd-から復元する-2026-11-30) の復元を実際に通す。
   - 完了: スナップショットができ、復元したクラスタで `kubectl get pods -A` が元どおり。runbook の 4章を ✅ にする。
-- [ ] **手順11 仕上げと作り直し訓練**
+- [x] **手順11 仕上げと作り直し訓練**（2026-11-30: reset から全部 Ready まで約20分、[runbook 5](runbook.md#5-作り直すゼロから同じ状態へ-2026-11-30約20分)。素の reset はブート領域まで消すので STATE・EPHEMERAL・u-local-path だけを消す、IP が DHCP に変わる、kubelet の CSR を手で承認、が詰まった所）
   - 手順: `talosctl reset` → [runbook 5](runbook.md#5-作り直すゼロから同じ状態へ-) の手順で作り直す。詰まった所を runbook と Wiki に書く。README のチェックリストを更新。
   - 完了: [design.md の検証](design.md#検証方法最後に通しで確かめる)が全部通る。作り直しにかかった時間を runbook に書く。
 
 ### M2 運用の自動化
 
-- [ ] **R0 Flux の鍵の確認**（最初に・15分）
+- [x] **R0 Flux の鍵の確認**（2026-11-30: 作り直しのときに PAT を使わない方式へ切り替えて解決。自前の SSH 鍵を読み取り専用の Deploy Key にし、bootstrap が作った古い鍵は削除した。[runbook 5.1](runbook.md#51-flux-を入れ直す-2026-11-30pat-なし)）
   - ねらい: Deploy Key と PAT の関係を理解する（Flux の文書には「PAT が消えると Deploy Key も止まる」とある）。
   - 手順: GitHub の PAT の一覧で bootstrap に使った PAT が残っているか確かめる → 失効済みなら `flux get sources git -A` が Ready か見る。止まるなら自前の鍵を Deploy Key に登録し `flux bootstrap git --private-key-file` に切り替える（または GitHub App）。
   - 完了: PAT を失効させた状態で、push から数分で反映される。結果を runbook 5.1 に書く。

@@ -13,3 +13,4 @@
 - 2026-11-30: 実装手順8（kube-prometheus-stack 93.9.0、grafana.home.arpa）・9（サンプルのメモ帳、sample.home.arpa、Pod を消してもデータが残る）・10（etcd snapshot の取得）。パターン windows-curl-schannel-revoke を追加。
 - 2026-11-30: 秘密情報の流出防止を仕組み化（check-secrets.sh、pre-commit/pre-push フック、Actions の secret-scan、GitHub の push protection、--no-verify の deny）。パターン gh-active-account-404 を追加。
 - 2026-11-30: etcd の復元（runbook 4.2）を実機で通した。約6分。etcd と PVC で戻る時点がずれることを確かめた。
+- 2026-11-30: 作り直し訓練（手順11）を実機で通した。約20分。Flux は PAT なしの Deploy Key 方式に変えた（R0 解決）。パターン talos-rebuild-without-usb を追加。M1 完了。

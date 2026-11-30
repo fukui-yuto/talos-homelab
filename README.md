@@ -69,8 +69,8 @@ scripts/                    この PC から使う PowerShell（電源操作、�
 7. [x] 基盤（local-path・cert-manager・LB・Gateway・metrics-server）
 8. [x] 監視（kube-prometheus-stack・Grafana）
 9. [x] サンプルアプリ
-10. [ ] etcd バックアップと復元
-11. [ ] 仕上げ（作り直し訓練）
+10. [x] etcd バックアップと復元（`scripts/etcd-backup.ps1`、復元は約6分）
+11. [x] 仕上げ（作り直し訓練: reset から全部 Ready まで約20分、Flux は PAT なしの Deploy Key）
 
 その先（マイルストーン2〜8: 自動更新・観測・セキュリティ・バックアップ・外からのアクセス・新機能・AI）は [docs/roadmap.md](docs/roadmap.md)。
 
