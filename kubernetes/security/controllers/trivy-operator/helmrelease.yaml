@@ -41,6 +41,7 @@ spec:
       metricsFindingsEnabled: true
 
     trivyOperator:
+      scanJobPodPriorityClassName: homelab-apps
       # scan Job の Pod も restricted に通す（非 root + seccomp）。
       scanJobPodTemplatePodSecurityContext:
         runAsNonRoot: true
@@ -58,16 +59,16 @@ spec:
       resources:
         requests:
           cpu: 100m
-          memory: 256Mi
+          memory: 128Mi
         limits:
           cpu: "1"
-          memory: 768Mi
+          memory: 512Mi
 
     # operator 本体
     resources:
       requests:
         cpu: 50m
-        memory: 128Mi
+        memory: 192Mi
       limits:
         memory: 384Mi
 
@@ -83,3 +84,6 @@ spec:
       runAsGroup: 65534
       seccompProfile:
         type: RuntimeDefault
+
+    # operator は基盤向け。scan Job は一時的な重い作業なので homelab-apps（基盤を追い出さないよう低い優先度）にする。
+    priorityClassName: homelab-infra

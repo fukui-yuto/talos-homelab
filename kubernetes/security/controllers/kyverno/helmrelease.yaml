@@ -22,29 +22,32 @@ spec:
   upgrade:
     crds: CreateReplace
   values:
-    # シングルノードなので各 1 レプリカ（既定の replicas は未指定 = 1）。メモリ上限は合計 1GiB 弱に収める。
+    # シングルノードなので各 1 レプリカ（既定の replicas は未指定 = 1）。実測（kubectl top）は admission 42Mi・background 32Mi・reports 32Mi。上限はその数倍に絞る。
     admissionController:
+      priorityClassName: homelab-infra
       container:
         resources:
           requests:
             cpu: 50m
-            memory: 128Mi
+            memory: 96Mi
           limits:
-            memory: 384Mi
+            memory: 256Mi
     backgroundController:
+      priorityClassName: homelab-infra
       resources:
         requests:
           cpu: 50m
-          memory: 64Mi
+          memory: 48Mi
         limits:
-          memory: 192Mi
+          memory: 128Mi
     reportsController:
+      priorityClassName: homelab-infra
       resources:
         requests:
           cpu: 50m
-          memory: 64Mi
+          memory: 48Mi
         limits:
-          memory: 192Mi
+          memory: 128Mi
     # 使わない: 古い ClusterPolicy / リソースの定期削除用
     cleanupController:
       enabled: false

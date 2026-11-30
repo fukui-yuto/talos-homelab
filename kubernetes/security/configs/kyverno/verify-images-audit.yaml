@@ -1,43 +1,47 @@
-# イメージの署名の検証（Audit だけ）。Kyverno 自身のイメージは GitHub Actions から cosign の keyless 署名が付いている。
+# イメージの署名の検証（Audit だけ）。Kyverno 自身のイメージには GitHub Actions からの cosign keyless 署名が付いている。
 # 署名が無い・違うイメージでも Pod は止めず、PolicyReport（kubectl get policyreport -A）に結果が残る。
-# 対象は reg.kyverno.io/kyverno/ のイメージを使う Pod だけ（webhook もその Pod だけを Kyverno に送る）。
-# 署名の主体: https://github.com/kyverno/kyverno の release ワークフロー（Kyverno の公式ドキュメントの例と同じ）。
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+# 対象は reg.kyverno.io/kyverno/ と ghcr.io/kyverno/ のイメージ。それ以外のイメージは検証されない。
+# Kyverno 1.20 では旧 ClusterPolicy の verifyImages は使えず、ImageValidatingPolicy（CEL）で書く。
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
 metadata:
   name: verify-kyverno-image-signature
   annotations:
     policies.kyverno.io/title: Kyverno イメージの署名を検証する（Audit）
     policies.kyverno.io/category: Software Supply Chain Security
 spec:
-  validationFailureAction: Audit
+  validationActions: [Audit]
   failurePolicy: Ignore
-  background: false
   webhookConfiguration:
-    matchConditions:
-      - name: kyverno-images-only
-        expression: >-
-          object.spec.containers.exists(c, c.image.startsWith('reg.kyverno.io/kyverno/') || c.image.startsWith('ghcr.io/kyverno/'))
-  rules:
-    - name: verify-cosign-keyless
-      match:
-        any:
-          - resources:
-              kinds:
-                - Pod
-      verifyImages:
-        - type: Cosign
-          imageReferences:
-            - "reg.kyverno.io/kyverno/*"
-            - "ghcr.io/kyverno/*"
-          # Audit なので、署名の検証でダイジェストへ書き換える変更はしない。
-          mutateDigest: false
-          verifyDigest: false
-          required: true
-          attestors:
-            - entries:
-                - keyless:
-                    issuer: https://token.actions.githubusercontent.com
-                    subject: https://github.com/kyverno/kyverno/.github/workflows/release.yaml@refs/tags/*
-                    rekor:
-                      url: https://rekor.sigstore.dev
+    timeoutSeconds: 30
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  matchImageReferences:
+    - glob: "reg.kyverno.io/kyverno/*"
+    - glob: "ghcr.io/kyverno/*"
+  # Audit なので、署名の検証でダイジェストへ書き換える変更はしない。
+  validationConfigurations:
+    mutateDigest: false
+    verifyDigest: false
+    required: true
+  attestors:
+    - name: github
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subjectRegExp: "^https://github.com/kyverno/kyverno/.github/workflows/.+@refs/tags/v.+$"
+        ctlog:
+          url: https://rekor.sigstore.dev
+  variables:
+    - name: allImages
+      expression: >-
+        images.?containers.orValue([]) + images.?initContainers.orValue([])
+  validations:
+    - expression: >-
+        variables.allImages.map(image, verifyImageSignatures(image, [attestors.github])).all(count, count > 0)
+      message: イメージが Kyverno の公式ワークフローの署名と一致しません。

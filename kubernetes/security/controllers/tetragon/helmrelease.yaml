@@ -24,26 +24,28 @@ spec:
     # CRD（TracingPolicy など）は Helm が入れる。operator 方式だと起動後に作られ、次の段が先に走ると失敗するため。
     crds:
       installMethod: helm
+    priorityClassName: homelab-infra # 基盤向け（エージェントは DaemonSet）
     tetragon:
       resources:
         requests:
           cpu: 50m
-          memory: 128Mi
+          memory: 160Mi
         limits:
-          memory: 384Mi
+          memory: 256Mi
     # イベントを標準出力へ流す（kubectl logs で読める）。
     export:
       mode: stdout
       resources:
         requests:
           cpu: 10m
-          memory: 32Mi
+          memory: 16Mi
         limits:
-          memory: 64Mi
+          memory: 48Mi
     tetragonOperator:
+      priorityClassName: homelab-infra
       resources:
         requests:
           cpu: 10m
-          memory: 32Mi
+          memory: 16Mi
         limits:
-          memory: 96Mi
+          memory: 48Mi
