@@ -1,0 +1,89 @@
+# kube-prometheus-stack（chart 93.9.0: Prometheus Operator・Prometheus・Alertmanager・Grafana・node-exporter・kube-state-metrics）
+# Grafana は https://grafana.home.arpa（Gateway gateway/homelab の https）。
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kube-prometheus-stack
+  namespace: monitoring
+spec:
+  interval: 30m
+  timeout: 15m
+  releaseName: kube-prometheus-stack
+  chart:
+    spec:
+      chart: kube-prometheus-stack
+      version: 93.9.0
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  values:
+    # Talos の control plane（etcd・scheduler・controller-manager）は 127.0.0.1 でしか
+    # metrics を出さないので、取りに行くと常に Down の警告になる。今は取らない。
+    # kube-proxy は Cilium で置き換えているので存在しない。
+    kubeEtcd:
+      enabled: false
+    kubeScheduler:
+      enabled: false
+    kubeControllerManager:
+      enabled: false
+    kubeProxy:
+      enabled: false
+
+    prometheus:
+      prometheusSpec:
+        retention: 10d
+        retentionSize: 18GB
+        # どの名前空間の ServiceMonitor / PodMonitor / Rule も拾う（Helm のラベルを要求しない）
+        serviceMonitorSelectorNilUsesHelmValues: false
+        podMonitorSelectorNilUsesHelmValues: false
+        ruleSelectorNilUsesHelmValues: false
+        probeSelectorNilUsesHelmValues: false
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: local-path
+              accessModes: ["ReadWriteOnce"]
+              resources:
+                requests:
+                  storage: 20Gi
+
+    alertmanager:
+      alertmanagerSpec:
+        storage:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: local-path
+              accessModes: ["ReadWriteOnce"]
+              resources:
+                requests:
+                  storage: 1Gi
+
+    grafana:
+      admin:
+        existingSecret: grafana-admin
+        userKey: admin-user
+        passwordKey: admin-password
+      persistence:
+        enabled: true
+        type: pvc
+        storageClassName: local-path
+        size: 2Gi
+      # RWO の PVC を使うので、古い Pod を止めてから新しい Pod を立てる
+      deploymentStrategy:
+        type: Recreate
+      grafana.ini:
+        server:
+          root_url: https://grafana.home.arpa
+      route:
+        main:
+          enabled: true
+          hostnames:
+            - grafana.home.arpa
+          parentRefs:
+            - name: homelab
+              namespace: gateway
+              sectionName: https

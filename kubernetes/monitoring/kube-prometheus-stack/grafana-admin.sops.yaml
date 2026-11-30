@@ -1,0 +1,26 @@
+# Grafana の管理ユーザー。値は SOPS で暗号化している。
+# 見るとき: kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
+apiVersion: v1
+kind: Secret
+metadata:
+    name: grafana-admin
+    namespace: monitoring
+type: Opaque
+stringData:
+    admin-user: ENC[AES256_GCM,data:AUHlckE=,iv:QYzes9eufyV6yb7hgVzwPCwzjpt7YNCjuuLC3t1Q8UM=,tag:+JV26t1qaeNv17H7tpCdVA==,type:str]
+    admin-password: ENC[AES256_GCM,data:Qiaxqo+VcmZH/MBOBAJpl733+QM1w5tE,iv:78j5yN4HKOBTvzAav87+5T2tCDtppeeyopaojWyb0MQ=,tag:35sn4pdYgoFxn3Xye7GHTw==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSA2SzkvbXo4S0ROMUxmYzh1
+            LzFrelQzT01JVDFsdW42aEdDb2VYaGpCVGdZCituVFVpcjhTc09Ma2VPMXEzeTRu
+            UVZ3QkRJRDJ4aXI0MFA1RXMwM0tDMkkKLS0tIFdZdVQxTGJrYnlPWW1kc3RSMzN2
+            RlRMR1l4S0dSdHlWaDJoQmUvT09kN28K4pgmXo0TTyx5h2ELAqJjsaRvUOYlhae1
+            UobWNvIzL/G/Bng1W699Ih8PznYkKGKcdGS+CaGKx7aum6XvWcRTmg==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1vnv032dlryyrwhat6rwuccuc6msy22xj32jlrp0wz8gs6zamxuhscntk7c
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-11-30T14:12:05Z"
+    mac: ENC[AES256_GCM,data:xaAD/NMfkWHz6XmVsB2G5+O8sSuOkPVN7qJTaHWO6WDGnXUrZDERqwhhv+/pU+m3csE+dRqK5AbzVX641oGqSvv/ArzZ6Hlw/AVO2EY4edLf8NkWGpMNIQUHxRz6LTRFVQ3fHimxifa4HDqyi4stTzd9Dmqaju5zetx4XnBZy7Y=,iv:PKsGbF00l0CqOlY9YmoLoZ5tH+DJxB/0eWqFZycz1bQ=,tag:9o//yxut2zcjZDQcvggwRw==,type:str]
+    version: 3.13.3
