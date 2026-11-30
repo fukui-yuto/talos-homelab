@@ -120,7 +120,7 @@ M6〜M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあ�
 - [x] **M4-2 NetworkPolicy（既定拒否）**（2026-12-01 完了。`headlamp` と `sample` で、別 namespace からの直接の通信が Hubble で `DROPPED`。ほかの namespace は、ラベル `homelab.dev/default-deny=true` で Kyverno が既定拒否を自動生成する方式（M4-4）に寄せた）
 - [x] **M4-3 VAP / MAP**（2026-12-01 完了。VAP `homelab-no-latest-tag`・`homelab-require-requests`、MAP `homelab-default-labels`。ラベル `homelab.dev/policy=enforced` の namespace だけに適用。Warn+Audit で試してから Deny+Audit に上げ、拒否と理由のメッセージを確かめた）
 - [x] **M4-4 Kyverno**（2026-12-01 完了。チャート 3.10.0／Kyverno 1.20.0。**1.20 は旧形式の `ClusterPolicy` の作成を拒否する**ので、新形式 `GeneratingPolicy`・`ImageValidatingPolicy` で書いた。`homelab.dev/default-deny=true` の namespace に既定拒否が自動でできる。署名検証は Audit で pass）。使い分けは [Wiki: vap-vs-kyverno](../.claude/wiki/patterns/vap-vs-kyverno.md)
-- [x] **M4-5 Trivy Operator**（2026-12-01 完了。チャート 0.38.1、Grafana のダッシュボード付き。Critical 1件は Debian の libxml2 CVE-2026-6653 で、CNPG の minimal/standard/system の trixie・bookworm どれにもあり、版上げでは消せず Debian の修正版待ち）
+- [x] **M4-5 Trivy Operator**（2026-12-01 完了。チャート 0.38.1、Grafana のダッシュボード付き。Critical 1件は Debian の libxml2 CVE-2026-6653 で、CNPG の minimal/standard/system の trixie・bookworm どれにもあり、版上げでは消せず Debian の修正版待ち。代わりに Gatus の DB を CNPG の **minimal イメージ（日時つきタグ＋ダイジェスト）に替えて High 以上を 98 → 73 件に減らした**。手動バックアップ → Flux で反映 → データが残っていることを psql で確かめた）
   - 結果: 最初の Critical は2件（Gatus の DB `postgresql:18.7-system-trixie` の libxml2 と、kagent の `postgres:18.6-alpine3.23`）。**kagent を外したことで1件が解消**した（版上げでの解消は試したが修正版が無かったものがある）。**残り1件（libxml2）は修正版が出ていないため未解消**。
 - [x] **M4-6 Tetragon**（2026-12-01 完了。チャート 1.8.0。コンテナ内で起動したシェルの記録が残る。**`kubectl exec` で入ったシェルは kprobe の TracingPolicy には出ず**、`process_exec` のイベントで見える。メモリ上限は 256Mi で OOMKilled → 384Mi）
   - 記録: [Wiki security](../.claude/wiki/raw/2026-12-01-security.md)
