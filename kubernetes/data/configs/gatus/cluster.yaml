@@ -7,6 +7,10 @@ metadata:
   namespace: gatus
 spec:
   instances: 1
+  # minimal（拡張なし）。Barman Cloud はプラグイン方式なので system の同梱 barman は要らない。
+  # 既定の 18.7-system-trixie より High 以上の脆弱性が 98 → 73 件に減る（Trivy、2026-12-01）。
+  # 残る Critical 1件（Debian の libxml2 CVE-2026-6653）は修正版待ち。日時つきタグ＋ダイジェストで固定。
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-202611230809-minimal-trixie@sha256:c8caac9817d2b5e5e66297a3ccf86d9fcbd68f097aa6cc00161d83f9635e88cc
   # アプリ向け（DB を使うアプリと同じ階級）
   priorityClassName: homelab-apps
   storage:
