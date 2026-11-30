@@ -222,7 +222,9 @@ Talos ではコントロールプレーンの一部（etcd・scheduler・control
 | 中身を変える | `sops <file>` でエディタが開く（保存すると暗号化し直す） |
 | age の秘密鍵を失くした | パスワードマネージャーの控えから `%APPDATA%\sops\age\keys.txt` に戻す。控えも無いなら、Talos の秘密（`talos/secrets.sops.yaml`）を作り直す＝クラスタを作り直す |
 | 秘密をコミットしてしまった | push 前なら履歴から消す。push 後は**その秘密を作り直す**（履歴の書き換えだけでは不十分）。Talos の秘密なら `gen secrets` からやり直し |
-| gitleaks のフックで止まった | `--no-verify` で回避しない。何が引っかかったかを確かめて直す |
+| 検査のフックで止まった | `--no-verify` で回避しない。表示された理由を直す。誤検知なら行末に `# gitleaks:allow`。手で確かめるなら `bash scripts/check-secrets.sh --staged` |
+| 新しくクローンした | `pwsh scripts/setup-hooks.ps1` でフック（コミット前・push 前の検査）を有効にする |
+| SaaS のトークンを使いたい（Cloudflare・Tailscale など） | 平文で書かない。Kubernetes の Secret を `*.sops.yaml` で作って暗号化する（平文の `kind: Secret` は検査で止まる） |
 
 ## 8. 困ったとき（症状 → 見る所）
 

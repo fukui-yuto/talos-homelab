@@ -11,6 +11,10 @@ clusterconfig/
 *.crt
 .env
 .env.*
+keys.txt
+*.tfstate
+*.tfstate.*
+credentials.json
 
 # SOPS で暗号化したものだけは許可する
 !*.sops.yaml

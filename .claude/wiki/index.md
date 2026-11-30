@@ -10,3 +10,4 @@ WikiSkillループ: raw/（生ログ）→ patterns/（パターン）→ ../ski
 | [talos-usb-halt-if-installed](patterns/talos-usb-halt-if-installed.md) | 失敗 | USB の Talos が Booting のまま API が開かない | ISO の halt_if_installed が SSD の Talos を見て停止 | SSD を消すか USB を抜く |
 | [crucial-p2-write-zeroes](patterns/crucial-p2-write-zeroes.md) | 失敗 | etcd が Preparing のまま・XFS 破損 | Crucial P2 の WRITE_ZEROES タイムアウト | schematic にカーネル引数を足して入れ直す |
 | [windows-curl-schannel-revoke](patterns/windows-curl-schannel-revoke.md) | 失敗 | curl.exe が revocation status is unknown | schannel が自己署名 CA の失効確認をする | `--ssl-no-revoke` を付ける |
+| [gh-active-account-404](patterns/gh-active-account-404.md) | 失敗 | gh api の設定変更が 404 | アクティブアカウントが所有者でない | その1回だけ `GH_TOKEN=$(gh auth token -u 所有者)` |

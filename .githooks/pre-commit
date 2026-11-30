@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# コミット前に秘密情報を検査する（有効化: scripts/setup-hooks.ps1）
+exec "$(git rev-parse --show-toplevel)/scripts/check-secrets.sh" --staged

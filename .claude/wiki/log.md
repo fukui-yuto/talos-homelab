@@ -11,3 +11,4 @@
 - 2026-11-30: 実装手順7（local-path・cert-manager・LB プール/L2・Gateway・metrics-server）。Flux を controllers → configs の 2 段に分割。kubelet の serverTLSBootstrap を Talos パッチに追加。
 - 2026-11-30: ドキュメントの整備。最終構成の仕様 docs/architecture.md、動向と作業予定 docs/roadmap.md（M1 残り〜M8）、手順書 docs/runbook.md、kubernetes/README.md を新規作成し、README・design.md を更新。Flux の文書に「PAT を消すと Deploy Key も止まる」とあり、設計の「PAT は失効させる」と衝突しうるため roadmap の R0 で確かめる。
 - 2026-11-30: 実装手順8（kube-prometheus-stack 93.9.0、grafana.home.arpa）・9（サンプルのメモ帳、sample.home.arpa、Pod を消してもデータが残る）・10（etcd snapshot の取得）。パターン windows-curl-schannel-revoke を追加。
+- 2026-11-30: 秘密情報の流出防止を仕組み化（check-secrets.sh、pre-commit/pre-push フック、Actions の secret-scan、GitHub の push protection、--no-verify の deny）。パターン gh-active-account-404 を追加。

@@ -1,0 +1,40 @@
+# gitleaks の設定（コミット前フック・push 前フック・GitHub Actions で共通に使う）
+# 既定のルール（AWS・GitHub・Slack・Cloudflare・OpenAI など SaaS のトークン約200種）に、
+# このラボで使いそうなものを足している。
+# 誤検知のときは、その行の末尾に `# gitleaks:allow` を付ける（本物の秘密には絶対に付けない）。
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "tailscale-auth-key"
+description = "Tailscale の認証キー / API キー"
+regex = '''tskey-(?:auth|api|client|scim|webhook)-[A-Za-z0-9]{6,}-[A-Za-z0-9]{20,}'''
+keywords = ["tskey-"]
+
+[[rules]]
+id = "cloudflare-tunnel-token"
+description = "Cloudflare Tunnel のトークン（base64 の JSON: {\"a\":...,\"t\":...,\"s\":...}）"
+regex = '''eyJhIjoi[A-Za-z0-9+/=_-]{60,}'''
+keywords = ["eyJhIjoi"]
+
+[[rules]]
+id = "age-secret-key"
+description = "age の秘密鍵（SOPS の復号鍵）"
+regex = '''AGE-SECRET-KEY-1[0-9A-Z]{58}'''
+keywords = ["AGE-SECRET-KEY-1"]
+
+[[rules]]
+id = "url-embedded-credentials"
+description = "URL に埋め込んだユーザー名とパスワード（https://user:pass@host）"
+regex = '''[a-zA-Z][a-zA-Z0-9+.-]*://[^\s:/@'"]+:([^\s:/@'"]{6,})@[A-Za-z0-9.-]+'''
+secretGroup = 1
+keywords = ["://"]
+
+[allowlist]
+description = "SOPS で暗号化済みの値と、例示用の値"
+regexes = [
+  '''ENC\[AES256_GCM,data:[^\]]*\]''',
+  '''-----BEGIN AGE ENCRYPTED FILE-----''',
+  '''(?i)(example|dummy|changeme|placeholder|xxxxx)''',
+]

@@ -42,7 +42,19 @@ scripts/                    この PC から使う PowerShell（電源操作、�
 このリポジトリは公開しています。`talosctl gen secrets` / `gen config` で作られる
 `secrets.yaml`・`controlplane.yaml`・`worker.yaml`・`talosconfig`・`kubeconfig` は
 `.gitignore` で除外しており、コミットしません。リポジトリに置く秘密は SOPS（age）で
-暗号化したもの（`*.sops.yaml`）だけです。コミット前に gitleaks で確認します。
+暗号化したもの（`*.sops.yaml`）だけです。
+
+外部の SaaS のトークンやパスワードが入らないよう、次の4段で止めています
+（ラボ内の IP アドレスなどは公開して問題ない前提です）。
+
+| 段 | 仕組み | 止めるもの |
+|---|---|---|
+| コミット前 | `.githooks/pre-commit` → `scripts/check-secrets.sh` | 秘密のファイル名・平文の `kind: Secret`・未暗号化の `*.sops.yaml`・Talos の生成設定・秘密鍵・gitleaks（`.gitleaks.toml`） |
+| push 前 | `.githooks/pre-push` | 送るコミットすべてに同じ検査（フックを飛ばしたコミットも止める） |
+| GitHub Actions | `.github/workflows/secret-scan.yml` | 全履歴に同じ検査（push・PR・毎週） |
+| GitHub | secret scanning と push protection | 既知の SaaS トークンを含む push を GitHub 側で拒否 |
+
+クローンしたら `pwsh scripts/setup-hooks.ps1` でフックを有効にしてください（gitleaks が必要）。
 
 ## 進み具合
 
