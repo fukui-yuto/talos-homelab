@@ -43,4 +43,5 @@ WikiSkillループ: raw/（生ログ）→ patterns/（パターン）→ ../ski
 | 2026-12-01 | [ai](raw/2026-12-01-ai.md) | M8: MCP・Ollama・kagent |
 | 2026-12-01 | [rebuild](raw/2026-12-01-rebuild.md) | M5-3: データ込みの作り直し訓練（約20分半） |
 | 2026-12-01 | [lab2](raw/2026-12-01-lab2.md) | M7: Flux Operator と ResourceSet |
+| 2026-12-01 | [cve](raw/2026-12-01-cve.md) | M4-5: CNPG イメージの脆弱性の比較と minimal への切り替え |
 | 2026-12-01 | [finish](raw/2026-12-01-finish.md) | 取りまとめと仕上げ（vendor 化の残り、ダッシュボードの誤検知、Renovate の権限） |
