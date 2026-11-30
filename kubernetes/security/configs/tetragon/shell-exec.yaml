@@ -1,6 +1,12 @@
-# Pod の中でシェルが起動したら記録する（kubectl exec -- sh、侵入後のシェル起動の検知）。
-# security_bprm_check はプログラムを実行する直前に呼ばれるカーネル関数。引数 0 は実行ファイルのパス。
-# ホストのプロセス（Pid namespace がホストと同じもの）は除き、コンテナの中だけを見る。
+# Pod の中のプロセスがシェルを起動したら記録する（侵入後の動きの検知）。
+# security_bprm_check はプログラムを実行する直前に呼ばれるカーネル関数。引数 0 は実行ファイルのパス
+# （シンボリックリンクは解決後の名前になる。debian の sh は /usr/bin/dash）。
+# 注意: kubectl exec で入れたシェルは、この kprobe には出なかった（実機で確認）。
+#   kubectl exec は Tetragon が常時出す process_exec イベント（binary=/bin/sh、pod 付き）で見える。
+# 注意: busybox のイメージではシェルの実体が /bin/busybox なので一致しない
+#   （/busybox を足すと sleep など全コマンドが記録されて多すぎる）。
+# ホストの除外（matchNamespaces の host_ns）はしない: Talos では host_ns の inode が合わず（Tetragon の警告）、
+#   役に立たなかった。Talos のホストにはシェルが無い。
 # 動作は Post（記録だけ）。止める（Sigkill）ことはしない。
 # イベントは tetragon namespace の Pod のログ（export-stdout コンテナ）に process_kprobe として出る。
 apiVersion: cilium.io/v1alpha1
@@ -23,10 +29,5 @@ spec:
                 - /bash
                 - /dash
                 - /ash
-          matchNamespaces:
-            - namespace: Pid
-              operator: NotIn
-              values:
-                - host_ns
           matchActions:
             - action: Post
