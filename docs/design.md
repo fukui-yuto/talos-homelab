@@ -50,28 +50,62 @@
 ## 構成と流れ
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryTextColor": "#1e293b", "textColor": "#1e293b", "lineColor": "#64748b", "edgeLabelBackground": "#ffffff", "clusterBkg": "#f8fafc", "clusterBorder": "#cbd5e1", "titleColor": "#334155"}, "flowchart": {"curve": "basis", "padding": 14, "nodeSpacing": 28, "rankSpacing": 70, "htmlLabels": true, "wrappingWidth": 420}}}%%
 flowchart LR
-  pc["Windows PC"]
-  gh["GitHub（このリポジトリ）"]
-  browser["ブラウザ"]
+  pc["💻 Windows PC"]
+  browser["🌐 ブラウザ"]
 
-  subgraph E2["E2（Talos、固定 IP）"]
+  subgraph E2["🖥️ E2（Talos、固定 IP）"]
     direction TB
-    cilium["Cilium<br/>CNI・kube-proxy なし・LB-IPAM＋L2・Gateway API"]
-    flux["Flux<br/>kubernetes/ を反映（SOPS で復号）"]
-    cm["cert-manager（自己署名 CA）"]
-    lp["local-path-provisioner<br/>/var/mnt/local-path"]
-    mon["metrics-server・kube-prometheus-stack"]
-    app["sample app（PVC＋HTTPRoute＋TLS）"]
-    gw["Gateway の LB IP"]
-    api["Talos API / k8s API"]
+    subgraph front["入口"]
+      direction TB
+      gw["🚪 Gateway の LB IP"]
+      api["⚙️ Talos API・k8s API"]
+    end
+    subgraph work["載せるもの"]
+      direction TB
+      app["📝 sample app<br/>PVC＋HTTPRoute＋TLS"]
+      mon["📈 metrics-server<br/>kube-prometheus-stack"]
+    end
+    subgraph platform["基盤"]
+      direction TB
+      cilium["🕸️ Cilium<br/>kube-proxy なし・LB-IPAM＋L2・Gateway API"]
+      cm["🔏 cert-manager<br/>自己署名 CA"]
+      lp["💽 local-path-provisioner<br/>/var/mnt/local-path"]
+      flux["🔄 Flux<br/>kubernetes/ を反映（SOPS で復号）"]
+    end
   end
 
-  pc -- "talosctl / kubectl" --> api
-  flux -- "pull" --> gh
+  gh["🐙 GitHub（このリポジトリ）"]
+
   browser -- "https://*.home.arpa" --> gw
+  pc -- "talosctl・kubectl" --> api
   gw --> app
   gw --> mon
+  flux -- "pull" --> gh
+
+  classDef ext fill:#f1f5f9,stroke:#64748b,stroke-width:1.5px,color:#1e293b
+  classDef pc fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#1e1b4b
+  classDef base fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
+  classDef gitops fill:#ede9fe,stroke:#7c3aed,stroke-width:1.5px,color:#3b0764
+  classDef entry fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
+  classDef obs fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#451a03
+  classDef sec fill:#fee2e2,stroke:#dc2626,stroke-width:1.5px,color:#450a0a
+  classDef data fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#052e16
+  classDef app fill:#fce7f3,stroke:#db2777,stroke-width:1.5px,color:#500724
+  classDef hw fill:#e2e8f0,stroke:#475569,stroke-width:1.5px,color:#0f172a
+  class pc,browser pc
+  class gw entry
+  class api,cilium,lp base
+  class cm entry
+  class app app
+  class mon obs
+  class flux gitops
+  class gh ext
+  style E2 fill:#f8fafc,stroke:#94a3b8,stroke-width:2px,color:#0f172a
+  style front fill:#ffffff,stroke:#cbd5e1,color:#334155
+  style work fill:#ffffff,stroke:#cbd5e1,color:#334155
+  style platform fill:#ffffff,stroke:#cbd5e1,color:#334155
 ```
 
 ### 立ち上げの順番（鶏と卵の問題）

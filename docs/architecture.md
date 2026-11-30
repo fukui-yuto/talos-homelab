@@ -35,71 +35,108 @@
 ### 3.1 外とのつながり
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryTextColor": "#1e293b", "textColor": "#1e293b", "lineColor": "#64748b", "edgeLabelBackground": "#ffffff", "clusterBkg": "#f8fafc", "clusterBorder": "#cbd5e1", "titleColor": "#334155"}, "flowchart": {"curve": "basis", "padding": 14, "nodeSpacing": 28, "rankSpacing": 70, "htmlLabels": true, "wrappingWidth": 420}}}%%
 flowchart LR
-  subgraph home["家の LAN"]
+  subgraph home["🏠 家の LAN"]
     direction TB
-    browser["ブラウザ"]
-    tools["Windows PC<br/>talosctl / kubectl / flux"]
-    snap["Windows PC<br/>etcd スナップショット"]
-    s3["Windows PC<br/>S3 互換サーバー（バックアップ先）"]
+    browser["🌐 ブラウザ"]
+    tools["💻 Windows PC<br/>talosctl・kubectl・flux"]
+    snap["💾 Windows PC<br/>etcd スナップショット"]
+    s3["🗄️ Windows PC<br/>S3 互換サーバー"]
   end
 
-  subgraph E2["E2（192.168.210.13）"]
+  subgraph E2["🖥️ E2　192.168.210.13"]
     direction TB
-    gw["Gateway homelab<br/>192.168.210.240"]
-    api["Talos API / k8s API"]
-    bk["Velero / CloudNativePG"]
-    flux["Flux"]
-    alert["Alertmanager"]
-    ts["Tailscale Operator"]
+    gw["🚪 Gateway homelab<br/>192.168.210.240"]
+    api["⚙️ Talos API・k8s API"]
+    bk["📦 Velero・CloudNativePG"]
+    flux["🔄 Flux"]
+    alert["🔔 Alertmanager"]
+    ts["🔐 Tailscale Operator"]
   end
 
-  subgraph cloud["インターネット"]
+  subgraph cloud["☁️ インターネット"]
     direction TB
-    gh["GitHub<br/>talos-homelab（公開）"]
-    renovate["Renovate"]
-    discord["Discord"]
-    phone["スマホなど（家の外）"]
+    gh["🐙 GitHub<br/>talos-homelab（公開）"]
+    renovate["🤖 Renovate"]
+    discord["💬 Discord"]
+    phone["📱 スマホなど（家の外）"]
   end
 
   browser -- "https://*.home.arpa" --> gw
   tools -- "操作" --> api
-  snap -. "etcd snapshot を保存" .- api
-  s3 -. "バックアップを受ける" .- bk
+  snap -. "スナップショット" .- api
+  s3 -. "バックアップ" .- bk
   flux -- "pull（読み取り専用の鍵）" --> gh
   gh -. "版更新の PR" .- renovate
   alert -- "アラート" --> discord
   flux -- "失敗の通知" --> discord
-  ts -. "Tailscale で入る" .- phone
+  ts -. "Tailscale" .- phone
+
+  classDef ext fill:#f1f5f9,stroke:#64748b,stroke-width:1.5px,color:#1e293b
+  classDef pc fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#1e1b4b
+  classDef base fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
+  classDef gitops fill:#ede9fe,stroke:#7c3aed,stroke-width:1.5px,color:#3b0764
+  classDef entry fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
+  classDef obs fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#451a03
+  classDef sec fill:#fee2e2,stroke:#dc2626,stroke-width:1.5px,color:#450a0a
+  classDef data fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#052e16
+  classDef app fill:#fce7f3,stroke:#db2777,stroke-width:1.5px,color:#500724
+  classDef hw fill:#e2e8f0,stroke:#475569,stroke-width:1.5px,color:#0f172a
+  class browser,tools,snap,s3 pc
+  class gw,ts entry
+  class api base
+  class flux gitops
+  class bk data
+  class alert obs
+  class gh,renovate,discord,phone ext
+  style home fill:#f5f7ff,stroke:#a5b4fc,stroke-width:1.5px,color:#312e81
+  style E2 fill:#f8fafc,stroke:#94a3b8,stroke-width:2px,color:#0f172a
+  style cloud fill:#f8fafc,stroke:#cbd5e1,stroke-width:1.5px,stroke-dasharray:5 4,color:#334155
 ```
 
-矢印は通信を始める向き。点線は、右や左から入ってくるものや、保存先とのやり取り。
+実線の矢印は通信を始める向き。点線は、保存先やあとから入ってくるもの（スナップショット・バックアップ・版更新の PR・家の外からの接続）とのつながり。
 
 ### 3.2 E2 の中の層
 
 下の層の上に上の層が乗る。上から順に「使う側 → 支える側」。
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "15px", "primaryTextColor": "#1e293b", "textColor": "#1e293b", "lineColor": "#64748b", "edgeLabelBackground": "#ffffff", "clusterBkg": "#f8fafc", "clusterBorder": "#cbd5e1", "titleColor": "#334155"}, "flowchart": {"curve": "basis", "padding": 14, "nodeSpacing": 28, "rankSpacing": 70, "htmlLabels": true, "wrappingWidth": 420}}}%%
 flowchart TB
-  L7["<b>アプリ</b><br/>sample（メモ帳）・実験用（lab）・k8s MCP サーバー（読み取り専用）・kagent"]
-  L6["<b>データ</b><br/>CloudNativePG（PostgreSQL）・Velero（PVC のバックアップ）"]
-  L5["<b>守り</b><br/>Pod Security・VAP/MAP・Kyverno・NetworkPolicy・Trivy Operator・（Tetragon）"]
-  L4["<b>観測</b><br/>Prometheus・Alertmanager・Grafana・Alloy・ログ基盤・Tempo・OBI"]
-  L3["<b>入口</b><br/>Gateway API（Cilium）・cert-manager（自己署名 CA）・Tailscale Operator"]
-  L2["<b>GitOps</b><br/>Flux（SOPS で復号）: controllers → configs → monitoring / apps ・ Renovate"]
-  L1["<b>ネットワークと保存</b><br/>Cilium（kube-proxy 置換・LB-IPAM＋L2・Hubble）・local-path（約730GiB）"]
-  L0["<b>OS</b><br/>Talos 1.14 / Kubernetes 1.37（Image Factory: amd-ucode・realtek-firmware・NVMe の引数）"]
-  HW["<b>機材</b><br/>BOSGAME E2: Ryzen 5 3550H・メモリ 32GB・NVMe 1TB"]
+  L7["<b>アプリ</b>　🟡 一部<br/>sample（メモ帳）・実験用（lab）・k8s MCP サーバー・kagent"]
+  L6["<b>データ</b>　⚪ これから<br/>CloudNativePG（PostgreSQL）・Velero（PVC のバックアップ）"]
+  L5["<b>守り</b>　🟡 一部<br/>Pod Security・VAP/MAP・Kyverno・NetworkPolicy・Trivy Operator"]
+  L4["<b>観測</b>　🟡 一部<br/>Prometheus・Alertmanager・Grafana ／ Alloy・ログ基盤・Tempo・OBI"]
+  L3["<b>入口</b>　🟡 一部<br/>Gateway API（Cilium）・cert-manager（自己署名 CA）・Tailscale"]
+  L2["<b>GitOps</b>　🟢 導入済み<br/>Flux（SOPS で復号）・Renovate（これから）"]
+  L1["<b>ネットワークと保存</b>　🟢 導入済み<br/>Cilium（kube-proxy 置換・LB-IPAM＋L2・Hubble）・local-path（約730GiB）"]
+  L0["<b>OS</b>　🟢 導入済み<br/>Talos 1.14 ／ Kubernetes 1.37（Image Factory）"]
+  HW["<b>機材</b>　🟢<br/>BOSGAME E2 ／ Ryzen 5 3550H ／ メモリ 32GB ／ NVMe 1TB"]
 
   L7 --- L6 --- L5 --- L4 --- L3 --- L2 --- L1 --- L0 --- HW
 
-  classDef done fill:#d9f2e3,stroke:#2e7d4f,color:#111
-  classDef todo fill:#fff4d6,stroke:#b7791f,color:#111
-  class L0,L1,L2,HW done
-  class L3,L4,L5,L6,L7 todo
+  classDef ext fill:#f1f5f9,stroke:#64748b,stroke-width:1.5px,color:#1e293b
+  classDef pc fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#1e1b4b
+  classDef base fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
+  classDef gitops fill:#ede9fe,stroke:#7c3aed,stroke-width:1.5px,color:#3b0764
+  classDef entry fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
+  classDef obs fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#451a03
+  classDef sec fill:#fee2e2,stroke:#dc2626,stroke-width:1.5px,color:#450a0a
+  classDef data fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#052e16
+  classDef app fill:#fce7f3,stroke:#db2777,stroke-width:1.5px,color:#500724
+  classDef hw fill:#e2e8f0,stroke:#475569,stroke-width:1.5px,color:#0f172a
+  class L7 app
+  class L6 data
+  class L5 sec
+  class L4 obs
+  class L3 entry
+  class L2 gitops
+  class L1,L0 base
+  class HW hw
 ```
 
-緑は導入済み、黄色は一部またはこれから（項目ごとの状態は下の「各層の構成」の表）。
+色は層の役割（全体図と同じ色分け）、🟢🟡⚪ は導入の状態。項目ごとの状態は下の「各層の構成」の表。
 
 ## 4. 各層の構成
 
