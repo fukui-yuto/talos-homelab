@@ -45,6 +45,20 @@ spec:
     # 1サービスのトレースを見るだけなので使わない。
     contextPropagation:
       enabled: false
+    # コンテナの中に tracefs / bpffs が無いと、tracepoint が付けられず HTTP のイベントが取れない
+    # （ログに "neither debugfs nor tracefs are mounted"）。ホストのものを見せる。
+    volumes:
+      - name: tracefs
+        hostPath:
+          path: /sys/kernel/tracing
+      - name: bpffs
+        hostPath:
+          path: /sys/fs/bpf
+    volumeMounts:
+      - name: tracefs
+        mountPath: /sys/kernel/tracing
+      - name: bpffs
+        mountPath: /sys/fs/bpf
     resources:
       requests:
         cpu: 50m
