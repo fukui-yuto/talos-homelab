@@ -14,3 +14,5 @@ spec:
   endpoints:
     - port: http-metrics
       interval: 60s
+      # 証明書の metrics の namespace（証明書の名前空間）を、取りに行った先（cert-manager）で上書きしない
+      honorLabels: true
