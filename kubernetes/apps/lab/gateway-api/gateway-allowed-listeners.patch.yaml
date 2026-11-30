@@ -1,0 +1,6 @@
+# gateway/homelab に ListenerSet を受ける許可を足す実験用パッチ（実験中だけ。Git の gateway.yaml は変えない）。
+# 使い方: kubectl -n gateway patch gateway homelab --type merge --patch-file gateway-allowed-listeners.patch.yaml
+spec:
+  allowedListeners:
+    namespaces:
+      from: All

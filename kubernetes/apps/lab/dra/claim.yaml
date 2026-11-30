@@ -1,0 +1,38 @@
+# 偽の GPU を1つ ResourceClaim で要求し、Pod がそれを受け取る例。手で kubectl apply -f。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab-dra
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaim
+metadata:
+  name: one-gpu
+  namespace: lab-dra
+spec:
+  devices:
+    requests:
+      - name: gpu
+        exactly:
+          deviceClassName: gpu.example.com
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: dra-pod
+  namespace: lab-dra
+spec:
+  containers:
+    - name: app
+      image: busybox:1.37.0
+      command: ["sh", "-c", "env | grep -i gpu; sleep 3600"]
+      resources:
+        claims:
+          - name: gpu
+        requests: {cpu: 10m, memory: 8Mi}
+        limits: {memory: 32Mi}
+  resourceClaims:
+    - name: gpu
+      resourceClaimName: one-gpu

@@ -1,0 +1,36 @@
+# 実験1: in-place の Pod のリソース変更（Kubernetes 1.35 GA）。Flux の対象外（手で kubectl apply -k）。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab-resize
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+# cpu は再起動なし、memory は再起動ありにして違いを見る
+apiVersion: v1
+kind: Pod
+metadata:
+  name: resize-demo
+  namespace: lab-resize
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: app
+      image: busybox:1.37.0
+      command: ["sh", "-c", "while true; do sleep 3600; done"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      resizePolicy:
+        - resourceName: cpu
+          restartPolicy: NotRequired
+        - resourceName: memory
+          restartPolicy: RestartContainer
+      resources:
+        requests: {cpu: 50m, memory: 32Mi}
+        limits: {cpu: 100m, memory: 64Mi}

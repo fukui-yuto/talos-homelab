@@ -1,0 +1,151 @@
+# 実験4: Gateway API 1.6 の ListenerSet と TCPRoute（Cilium 1.20）。Flux の対象外（手で kubectl apply -k）。
+# 前提: ListenerSet を受けるには gateway/homelab に spec.allowedListeners が要る。実験中だけ
+#   flux suspend ks infrastructure-configs → kubectl patch → 実験 → git の状態へ戻す → flux resume
+# で変える（gateway.yaml は Git のまま）。パッチは gateway-allowed-listeners.patch.yaml。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab-gw
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+# HTTP（8080）と TCP echo（9000）を1つの Pod で。busybox だけで足りる。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: echo
+  namespace: lab-gw
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: echo}
+  template:
+    metadata:
+      labels: {app: echo}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: http
+          image: busybox:1.37.0
+          command: ["sh", "-c", "mkdir -p /tmp/www && echo 'hello from lab-gw (ListenerSet)' > /tmp/www/index.html && exec httpd -f -p 8080 -h /tmp/www"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 10m, memory: 8Mi}
+            limits: {memory: 32Mi}
+        - name: tcp-echo
+          image: busybox:1.37.0
+          command: ["sh", "-c", "exec nc -lk -p 9000 -e /bin/cat"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 10m, memory: 8Mi}
+            limits: {memory: 32Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo
+  namespace: lab-gw
+spec:
+  selector: {app: echo}
+  ports:
+    - {name: http, port: 8080, targetPort: 8080}
+    - {name: tcp, port: 9000, targetPort: 9000}
+---
+# --- ListenerSet: namespace 側からリスナーを足す ---
+# ワイルドカード証明書（*.home.arpa）は echo.lab.home.arpa（2段）に合わないので、自前の証明書を同じ名前空間に作る
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: echo-tls
+  namespace: lab-gw
+spec:
+  secretName: echo-tls
+  dnsNames: ["echo.lab.home.arpa"]
+  issuerRef:
+    name: homelab-ca
+    kind: ClusterIssuer
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: lab-listeners
+  namespace: lab-gw
+spec:
+  parentRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: homelab
+    namespace: gateway
+  listeners:
+    - name: https-echo
+      protocol: HTTPS
+      port: 443
+      hostname: echo.lab.home.arpa
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: echo-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: echo
+  namespace: lab-gw
+spec:
+  parentRefs:
+    # Gateway ではなく ListenerSet を親にする
+    - group: gateway.networking.k8s.io
+      kind: ListenerSet
+      name: lab-listeners
+      sectionName: https-echo
+  hostnames: ["echo.lab.home.arpa"]
+  rules:
+    - backendRefs:
+        - {name: echo, port: 8080}
+---
+# --- TCPRoute: 専用の Gateway（別の LB の IP）で TCP をそのまま echo へ ---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: lab-tcp
+  namespace: lab-gw
+spec:
+  gatewayClassName: cilium
+  addresses:
+    - type: IPAddress
+      value: 192.168.210.249
+  listeners:
+    - name: tcp-echo
+      protocol: TCP
+      port: 9000
+      allowedRoutes:
+        kinds:
+          - group: gateway.networking.k8s.io
+            kind: TCPRoute
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: TCPRoute
+metadata:
+  name: echo
+  namespace: lab-gw
+spec:
+  parentRefs:
+    - name: lab-tcp
+      sectionName: tcp-echo
+  rules:
+    - backendRefs:
+        - {name: echo, port: 9000}

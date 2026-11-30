@@ -1,0 +1,56 @@
+# 実験2: user namespaces（Kubernetes 1.36 GA）。Flux の対象外（手で kubectl apply -k）。
+# hostUsers: false にすると、Pod 内の root(0) がホスト側では高い番号の一般 uid に対応づく。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab-userns
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: userns-on
+  namespace: lab-userns
+spec:
+  hostUsers: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: app
+      image: busybox:1.37.0
+      command: ["sh", "-c", "cat /proc/self/uid_map; id; while true; do sleep 3600; done"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {memory: 32Mi}
+---
+# 比較用: 既定（ホストの uid をそのまま使う）
+apiVersion: v1
+kind: Pod
+metadata:
+  name: userns-off
+  namespace: lab-userns
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: app
+      image: busybox:1.37.0
+      command: ["sh", "-c", "cat /proc/self/uid_map; id; while true; do sleep 3600; done"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {memory: 32Mi}

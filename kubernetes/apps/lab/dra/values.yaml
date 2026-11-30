@@ -1,0 +1,13 @@
+# 実験6: DRA（Dynamic Resource Allocation）の例示ドライバー dra-example-driver 0.5.0。
+# 手で helm install する（Flux の対象外）:
+#   kubectl create ns dra-example-driver && kubectl label ns dra-example-driver pod-security.kubernetes.io/enforce=privileged
+#   helm install dra oci://registry.k8s.io/dra-example-driver/charts/dra-example-driver --version 0.5.0 -n dra-example-driver -f values.yaml
+# 実験後は helm uninstall と namespace の削除で消す。
+# kubelet 側のプラグインは hostPath（/var/lib/kubelet/plugins）と特権が要るので namespace は privileged。
+kubeletPlugin:
+  numDevices: 4          # 偽の GPU を4つ見せる
+  containers:
+    plugin:
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {memory: 128Mi}

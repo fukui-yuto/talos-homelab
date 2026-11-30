@@ -1,0 +1,40 @@
+# 実験3: HPA の 0 台への縮小（Kubernetes 1.37 Beta、HPAScaleToZero）。Flux の対象外（手で kubectl apply -k）。
+# minReplicas: 0 は Object か External のメトリクスが1つ要る（CPU など Resource だけだと拒否される）。
+# このクラスタには外部メトリクスのアダプターが無いので、HPA を作れること（ゲートが有効か）の確認と、
+# 外部メトリクスを返すアダプター無しではスケールが動かないこと（ScalingActive=False）を見るだけにする。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab-hpa
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: lab-hpa
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: busybox:1.37.0
+          command: ["sh", "-c", "while true; do sleep 3600; done"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 32Mi}

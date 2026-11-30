@@ -1,0 +1,38 @@
+# Tailscale Kubernetes Operator（chart 1.104.7、2026-11-12 公開）。
+# OAuth のクレデンシャルは Secret operator-oauth（キー client_id / client_secret）から読む。
+# Secret が無いと Pod が起動しないので、docs/tailscale.md の手順で先に operator-oauth.sops.yaml を置く。
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tailscale-operator
+  namespace: tailscale
+spec:
+  interval: 30m
+  releaseName: tailscale-operator
+  chart:
+    spec:
+      chart: tailscale-operator
+      version: 1.104.7
+      sourceRef:
+        kind: HelmRepository
+        name: tailscale
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  values:
+    # oauth.clientId / clientSecret は空のまま（チャートが Secret を作らず、SOPS の operator-oauth を使う）
+    operatorConfig:
+      hostname: homelab-operator
+      # Tailscale の管理画面の ACL で tagOwners に登録したタグ
+      defaultTags:
+        - tag:k8s-operator
+      resources:
+        requests: {cpu: 20m, memory: 64Mi}
+        limits: {memory: 256Mi}
+    proxyConfig:
+      defaultTags: tag:k8s
+    # kubectl を Tailscale 経由で通す（API サーバーのプロキシ）。
+    # auth: tailnet のユーザーを Kubernetes のユーザーとして代理（impersonate）する。ACL の grants で権限を決める。
+    apiServerProxyConfig:
+      mode: "true"

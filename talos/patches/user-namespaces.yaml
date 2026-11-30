@@ -1,0 +1,11 @@
+# user namespaces（Pod の hostUsers: false）を使えるようにする。M7 の実験（2026-12-01）で必要と分かった。
+# Talos は既定で user.max_user_namespaces=0 に固めている（KSPP の堅牢化）。0 のままだと
+# hostUsers: false の Pod は「failed to start noop process for unshare: no space left on device」で
+# サンドボックスを作れない。Kubernetes 1.36 から機能は GA なので kubelet 側の設定は要らない。
+# 値 11255 は、よく使われている値（Talos の user namespaces の案内や他の構成と同じ）。
+# 注意: ユーザー名前空間は、カーネルの権限昇格の脆弱性の入口になりやすい。使う Pod だけが
+# hostUsers: false にし、その Pod 自体を守る側（Pod 内の root がホストで一般 uid になる）に倒す使い方をする。
+apiVersion: v1alpha1
+kind: SysctlConfig
+params:
+  user.max_user_namespaces: "11255"

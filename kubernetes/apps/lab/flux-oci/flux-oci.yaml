@@ -1,0 +1,72 @@
+# 実験5: Flux の OCI。HelmRelease の chartRef で OCIRepository を直接参照する書き方（HelmRepository と HelmChart が要らない）。
+# Flux の対象外（手で kubectl apply -k）。本番の kube-prometheus-stack（名前空間 monitoring）には触れない。
+# チャートは本番と同じ kube-prometheus-stack 93.9.0 を OCI（ghcr.io/prometheus-community/charts、公式）から取り、
+# kube-state-metrics だけを別の名前空間に入れて動くことを確かめる（CRD・Prometheus・Grafana などは全部切る）。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab-oci
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: kube-prometheus-stack
+  namespace: lab-oci
+spec:
+  interval: 1h
+  url: oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack
+  ref:
+    tag: 93.9.0
+  # チャートの層だけを取り出す指定（Helm チャートを OCIRepository で扱うときの定番）
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: oci-kps
+  namespace: lab-oci
+spec:
+  interval: 1h
+  timeout: 5m
+  chartRef:
+    kind: OCIRepository
+    name: kube-prometheus-stack
+  values:
+    # kube-state-metrics 以外は全部切る（本番と重ならないように）
+    crds:
+      enabled: false
+    alertmanager:
+      enabled: false
+    grafana:
+      enabled: false
+    prometheus:
+      enabled: false
+    prometheusOperator:
+      enabled: false
+    nodeExporter:
+      enabled: false
+    defaultRules:
+      create: false
+    kubeApiServer: {enabled: false}
+    kubelet: {enabled: false}
+    kubeControllerManager: {enabled: false}
+    kubeScheduler: {enabled: false}
+    kubeProxy: {enabled: false}
+    kubeEtcd: {enabled: false}
+    coreDns: {enabled: false}
+    kubeStateMetrics:
+      enabled: true
+    kube-state-metrics:
+      # ServiceMonitor は CRD を使うので作らない
+      prometheus:
+        monitor:
+          enabled: false
+      securityContext:
+        enabled: true
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {memory: 128Mi}

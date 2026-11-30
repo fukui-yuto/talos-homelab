@@ -1,0 +1,17 @@
+# 受け付けられる例（External メトリクス付きで minReplicas: 0）。手で apply する。
+# external.metrics.k8s.io を返すアダプター（prometheus-adapter や KEDA）が無いので、メトリクスは取れず ScalingActive=False になる。
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: web-external
+  namespace: lab-hpa
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: web}
+  minReplicas: 0
+  maxReplicas: 3
+  metrics:
+    - type: External
+      external:
+        metric:
+          name: queue_length
+        target: {type: AverageValue, averageValue: "5"}
