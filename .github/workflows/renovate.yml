@@ -1,0 +1,35 @@
+# 依存の版を追う Renovate を、GitHub Actions で自前で動かす（GitHub App を入れない代わりの方法）。
+# 設定はリポジトリ直下の renovate.json（minimumReleaseAge 7日・automerge なし・Dependency Dashboard）。
+# トークンは Actions の GITHUB_TOKEN。制約: これで作った PR では、他の workflow（validate など）が
+# 自動では走らない（承認すれば走る）。PR をマージする前に手元で scripts/validate-manifests.sh を回すこと。
+# 公式: https://github.com/renovatebot/github-action
+name: renovate
+
+on:
+  schedule:
+    - cron: "0 21 * * 0" # 毎週日曜 21:00 UTC（月曜 6:00 JST）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: renovate
+  cancel-in-progress: false
+
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RENOVATE_REPOSITORIES: ${{ github.repository }}
+      # renovate.json が既にあるので onboarding の PR は作らない
+      RENOVATE_ONBOARDING: "false"
+      RENOVATE_REQUIRE_CONFIG: "required"
+    steps:
+      # renovatebot/github-action v46.3.14（2026-11-16 公開、コミット SHA で固定）
+      - uses: renovatebot/github-action@acdd6bda8b035c99ce59d5675816af2aa65a1774 # v46.3.14
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
