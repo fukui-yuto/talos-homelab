@@ -1,0 +1,68 @@
+# Trivy Operator のダッシュボード（Grafana のサイドカーが grafana_dashboard ラベルで拾う）。
+# 元の指標: trivy_image_vulnerabilities（severity ごとの件数）、trivy_resource_configaudits、trivy_image_exposedsecrets。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trivy-operator-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  trivy-operator.json: |
+    {
+      "title": "Trivy Operator（脆弱性と設定監査）",
+      "uid": "homelab-trivy",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "5m",
+      "time": {"from": "now-6h", "to": "now"},
+      "tags": ["security", "trivy"],
+      "panels": [
+        {
+          "id": 1, "type": "stat", "title": "Critical の脆弱性（全体）",
+          "gridPos": {"h": 5, "w": 6, "x": 0, "y": 0},
+          "targets": [{"expr": "sum(trivy_image_vulnerabilities{severity=\"Critical\"})", "refId": "A"}],
+          "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}}}
+        },
+        {
+          "id": 2, "type": "stat", "title": "High の脆弱性（全体）",
+          "gridPos": {"h": 5, "w": 6, "x": 6, "y": 0},
+          "targets": [{"expr": "sum(trivy_image_vulnerabilities{severity=\"High\"})", "refId": "A"}],
+          "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 1}]}}}
+        },
+        {
+          "id": 3, "type": "stat", "title": "設定監査 Critical",
+          "gridPos": {"h": 5, "w": 6, "x": 12, "y": 0},
+          "targets": [{"expr": "sum(trivy_resource_configaudits{severity=\"Critical\"})", "refId": "A"}],
+          "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}}}
+        },
+        {
+          "id": 4, "type": "stat", "title": "見つかった秘密情報（イメージ内）",
+          "gridPos": {"h": 5, "w": 6, "x": 18, "y": 0},
+          "targets": [{"expr": "sum(trivy_image_exposedsecrets)", "refId": "A"}],
+          "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}}}
+        },
+        {
+          "id": 5, "type": "table", "title": "Critical を含むイメージ",
+          "gridPos": {"h": 9, "w": 24, "x": 0, "y": 5},
+          "targets": [{"expr": "sum by (namespace, image_repository, image_tag) (trivy_image_vulnerabilities{severity=\"Critical\"}) > 0", "format": "table", "instant": true, "refId": "A"}],
+          "transformations": [{"id": "organize", "options": {"excludeByName": {"Time": true}, "renameByName": {"Value": "Critical の件数"}}}]
+        },
+        {
+          "id": 6, "type": "barchart", "title": "namespace ごとの脆弱性（重大度別）",
+          "gridPos": {"h": 9, "w": 12, "x": 0, "y": 14},
+          "targets": [{"expr": "sum by (namespace, severity) (trivy_image_vulnerabilities)", "format": "table", "instant": true, "refId": "A"}]
+        },
+        {
+          "id": 7, "type": "timeseries", "title": "脆弱性の推移（重大度別）",
+          "gridPos": {"h": 9, "w": 12, "x": 12, "y": 14},
+          "targets": [{"expr": "sum by (severity) (trivy_image_vulnerabilities)", "legendFormat": "{{severity}}", "refId": "A"}]
+        },
+        {
+          "id": 8, "type": "table", "title": "High 以上が多いイメージ（上位 15）",
+          "gridPos": {"h": 9, "w": 24, "x": 0, "y": 23},
+          "targets": [{"expr": "topk(15, sum by (namespace, image_repository, image_tag) (trivy_image_vulnerabilities{severity=~\"Critical|High\"}))", "format": "table", "instant": true, "refId": "A"}],
+          "transformations": [{"id": "organize", "options": {"excludeByName": {"Time": true}, "renameByName": {"Value": "Critical+High の件数"}}}]
+        }
+      ]
+    }
