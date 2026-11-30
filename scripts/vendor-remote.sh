@@ -18,7 +18,7 @@ LOCAL_PATH_PROVISIONER_VERSION=v0.0.37
 # renovate: datasource=github-tags depName=alex1989hu/kubelet-serving-cert-approver
 KUBELET_SERVING_CERT_APPROVER_VERSION=v0.12.1
 # renovate: datasource=github-releases depName=kubernetes-sigs/gateway-api
-GATEWAY_API_VERSION=v1.6.3
+GATEWAY_API_VERSION=v1.7.0
 
 header() {
   printf '# このファイルは scripts/vendor-remote.sh が作る。手で編集しない。\n# 取得元: %s\n' "$1"
