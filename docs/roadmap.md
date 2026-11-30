@@ -2,7 +2,7 @@
 
 > 到達目標は [architecture.md](architecture.md)（最終構成の仕様）。この文書は「何を・なぜ・どの順で・どこまでやれば完了か」を決める。
 > 作業が終わったらチェックを付け、日付と気づきを書く。学びと失敗は Wiki（[.claude/wiki/](../.claude/wiki/index.md)）にも残す。
-> **進み具合（2026-12-01）**: M1〜M5・M7・M8 は完了（M5-3 のデータ込みの作り直しも成功）。M6 は準備のみ（ユーザーの操作待ち）、M2-1 は Dashboard の確認待ち。試して外したもの（M8-2 kagent）や未実施のもの（M7 の Flux Operator、ExternalAuth）も、各項目に正直に書いた。
+> **進み具合（2026-12-01）**: M1〜M5・M7・M8 は完了（M5-3 のデータ込みの作り直しも成功）。M6 は準備のみ（ユーザーの操作待ち）。試して外したもの（M8-2 kagent）や未実施のもの（M7 の Flux Operator、ExternalAuth）も、各項目に正直に書いた。
 > 版や動向は 2026-11-30 時点の調べ（下の「出典」）。導入するときは公式ドキュメント（context7）で確かめ直す。
 
 ## 1. 2026年後半の動向と、このラボで取り入れる理由
@@ -80,9 +80,9 @@ M6〜M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあ�
   - ねらい: Deploy Key と PAT の関係を理解する（Flux の文書には「PAT が消えると Deploy Key も止まる」とある）。
   - 手順: GitHub の PAT の一覧で bootstrap に使った PAT が残っているか確かめる → 失効済みなら `flux get sources git -A` が Ready か見る。止まるなら自前の鍵を Deploy Key に登録し `flux bootstrap git --private-key-file` に切り替える（または GitHub App）。
   - 完了: PAT を失効させた状態で、push から数分で反映される。結果を runbook 5.1 に書く。
-- [ ] **M2-1 Renovate**（2026-12-01 設定まで完了、**Dependency Dashboard の確認待ち**）
+- [x] **M2-1 Renovate**（2026-12-01 完了。Dependency Dashboard（Issue #3）に Cilium・cert-manager・kube-prometheus-stack・Talos が並び、PR #2（Headlamp の初期化コンテナの alpine 3.22→3.24）をマージして Flux が反映した）
   - 結果: GitHub App ではなく **GitHub Actions で自前実行**する方式にした（`.github/workflows/renovate.yml`、毎週月曜 6:00 JST と手動）。`renovate.json` は validator で検証済み。リポジトリ設定で「Actions が PR を作成・承認できる」を有効にした。外部マニフェストは `scripts/vendor-remote.sh` で `vendor/` に取り込む方式に変えた（GitHub から毎回取ると、取得が止まったときに Flux ごと固まったため。Renovate はスクリプトの版の行を書き換え、CI が取り込み忘れを落とす）。
-  - 残り: 実行中に main が動くと Renovate が中断する（`repository-changed`）ので、push が落ち着いてから手動で再実行し、Dependency Dashboard と PR を確かめる。`GITHUB_TOKEN` で作った PR では他の workflow が自動で走らない点も確認が要る（[runbook 10.3](runbook.md#103-renovate)）。
+  - つまずき: 何度実行しても `repository-changed` で中断し、Issue も PR もできなかった。debug のログで見ると、本当の原因は「ブランチに状態（commit status）を付ける権限が無い（`integration-unauthorized`）」で、Renovate はそれを `repository-changed` として報告していた。workflow の permissions に `statuses: write` を足して解決（[runbook 10.3](runbook.md#103-renovate)）。
   - 記録: [Wiki ops](../.claude/wiki/raw/2026-12-01-ops.md)
   - ねらい: 依存の版を宣言的に追う仕組み。リリースノートを読んで判断する習慣。
   - 完了の条件: Dependency Dashboard に Cilium・cert-manager・kube-prometheus-stack・Talos が並ぶ。PR を1つマージして Flux が反映する。

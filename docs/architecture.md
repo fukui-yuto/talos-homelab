@@ -230,7 +230,7 @@ Pod Security の値は各 `namespace.yaml` のラベルが正で、特権が要�
 | 外部マニフェスト | Flux が GitHub から取りに行くと取得で固まった。`scripts/vendor-remote.sh` で `vendor/` に取り込む（Gateway API の CRD・local-path） | ✅ |
 | チャートの取得 | HelmRepository。OCI（`OCIRepository` ＋ `chartRef`）は実験で動いた。cert-manager と kube-prometheus-stack は移行の候補（未実施） | ✅ / 🔜 |
 | 通知 | Flux の Provider/Alert（v1）と Alertmanager の receiver。送り先は今はクラスタ内の受け口で、Discord への切り替えは `scripts/set-discord-webhook.ps1`（[runbook 10.2](runbook.md#102-通知を-discord-に切り替える)） | ✅（切替はユーザーの操作） |
-| 版の更新 | Renovate を GitHub Actions で自前実行（毎週）。公開から7日未満の版は待つ（`minimumReleaseAge`）。Actions の `GITHUB_TOKEN` の PR では他の workflow が自動で走らない | ✅（Dashboard の確認待ち） |
+| 版の更新 | Renovate を GitHub Actions で自前実行（毎週）。公開から7日未満の版は待つ（`minimumReleaseAge`）。Actions の `GITHUB_TOKEN` の PR では他の workflow が自動で走らない | ✅ |
 | 鍵 | Flux は読み取り専用の Deploy Key（自前の SSH 鍵。PAT を使わない） | ✅ |
 
 ### 4.4 秘密情報と証明書

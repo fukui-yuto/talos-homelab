@@ -391,7 +391,9 @@ externalClusters:
 - `.github/workflows/renovate.yml` が毎週月曜 6:00 JST と手動（`workflow_dispatch`）で動く。設定は `renovate.json`。
 - **Actions の `GITHUB_TOKEN` で作った PR では、他の workflow（validate など）が自動で走らない**（GitHub の仕様）。PR のチェックが出ないときは、`validate` を手動で実行してから確かめる。
 - リポジトリ設定「Actions が PR を作成・承認できる」を有効にしてある（`gh api -X PUT repos/<repo>/actions/permissions/workflow` を `--input` の JSON で送る。`-F` だと反映されなかった）。
-- 実行中に main の HEAD が変わると `repository-changed` で中断し、PR も Issue も作らない（成功扱いのまま）。push が落ち着いてから手動で動かす。
+- `repository-changed` で中断して PR も Issue も作らない（workflow は成功扱い）ときは、まず手動実行で `logLevel=debug` を選んでログを見る。実行中に main が動いた場合のほか、**権限不足（`integration-unauthorized`）もこの名前で報告される**。permissions に `statuses: write` が要る（2026-12-01 に足した）。
+- PR の確かめ方: `GITHUB_TOKEN` の PR では CI が走らないので、ブランチを手元に取って `bash scripts/validate-manifests.sh` → マージ → `flux reconcile ks <段> --with-source` で反映を見る（2026-12-01、PR #2 で確認）。
+- `scripts/vendor-remote.sh` の版を上げる PR（例: Gateway API）は、Renovate が版の行だけを変えるので、ブランチでスクリプトを実行して `vendor/` の差分を足してからマージする（CI の取り込み忘れの検査で落ちる）。Gateway API は Cilium が対応している版か、Cilium のリリースノートで先に確かめる。
 - 外部マニフェスト（Gateway API の CRD）は `vendor/` に取り込み済み。`scripts/vendor-remote.sh` の版の行を Renovate が書き換え、CI が取り込み忘れを落とす。
 
 ### 10.4 ポリシーのラベル
