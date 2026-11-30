@@ -1,0 +1,127 @@
+# kagent（Kubernetes 用のエージェント基盤。ロードマップ M8-2）。公式の OCI の chart（ghcr.io/kagent-dev、Apache-2.0）。
+# 版: 0.10.7（2026-11-23 公開）。1.0.x は外部の PostgreSQL（接続文字列の Secret）が要るので、
+#   内蔵の PostgreSQL（評価用、500Mi）が使える 0.10 系にしている。
+# LLM は同じ名前空間の Ollama（鍵は不要）。付属のエージェントとツールサーバー（kagent-tools。書き込みツールを持つ）は全部切り、
+#   読み取り専用のエージェントだけを kubernetes/ai/configs/ で作る。
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: kagent
+  namespace: ai
+spec:
+  type: oci
+  interval: 1h
+  url: oci://ghcr.io/kagent-dev/kagent/helm
+---
+# CRD は別の chart。先に入れる（kagent の HelmRelease が dependsOn で待つ）
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kagent-crds
+  namespace: ai
+spec:
+  interval: 30m
+  timeout: 10m
+  releaseName: kagent-crds
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  chart:
+    spec:
+      chart: kagent-crds
+      version: 0.10.7
+      sourceRef:
+        kind: HelmRepository
+        name: kagent
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kagent
+  namespace: ai
+spec:
+  interval: 30m
+  timeout: 10m
+  releaseName: kagent
+  dependsOn:
+    - name: kagent-crds
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  chart:
+    spec:
+      chart: kagent
+      version: 0.10.7
+      sourceRef:
+        kind: HelmRepository
+        name: kagent
+  values:
+    providers:
+      default: ollama
+      ollama:
+        provider: Ollama
+        model: qwen3:4b-instruct-2507-q4_K_M
+        config:
+          host: http://ollama.ai.svc.cluster.local:11434
+          options:
+            # Ollama 側の OLLAMA_CONTEXT_LENGTH（8192）と合わせる。CPU なので大きくしない
+            num_ctx: "8192"
+
+    controller:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          memory: 512Mi
+
+    ui:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 512Mi
+
+    database:
+      postgres:
+        bundled:
+          storage: 500Mi
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+
+    # 付属の kmcp（MCPServer を作る Operator）は使わない
+    kmcp:
+      enabled: false
+    # 付属のツールサーバーは apply / delete / exec などの書き込みツールを持つので入れない
+    kagent-tools:
+      enabled: false
+    # 付属のエージェントは全部切る（ツールサーバーが無いと動かず、書き込みもできてしまう）
+    k8s-agent:
+      enabled: false
+    kgateway-agent:
+      enabled: false
+    istio-agent:
+      enabled: false
+    promql-agent:
+      enabled: false
+    observability-agent:
+      enabled: false
+    argo-rollouts-agent:
+      enabled: false
+    helm-agent:
+      enabled: false
+    cilium-policy-agent:
+      enabled: false
+    cilium-manager-agent:
+      enabled: false
+    cilium-debug-agent:
+      enabled: false
+    grafana-mcp:
+      enabled: false

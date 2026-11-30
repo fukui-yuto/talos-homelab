@@ -86,7 +86,8 @@ spec:
             limits:
               # 他の担当（ログ・セキュリティ・データ）とノードを分け合うので上限を付ける
               cpu: "6"
-              memory: 10Gi
+              # 実測 3〜4GiB（3〜4B の 4bit モデル）。ai 名前空間全体で上限の合計を 12GiB 以内にするため 8GiB にした
+              memory: 8Gi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
