@@ -1,0 +1,16 @@
+# cert-manager の metrics（証明書の期限・Ready）を取る。
+# chart の prometheus.servicemonitor を使わないのは、cert-manager は監視より前の段で入り、
+# その時点では ServiceMonitor の CRD がまだ無いため。
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: cert-manager
+  namespace: cert-manager
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cert-manager
+      app.kubernetes.io/component: controller
+  endpoints:
+    - port: http-metrics
+      interval: 60s

@@ -1,0 +1,7 @@
+# 監視の設定（ServiceMonitor・PrometheusRule）。CRD は kube-prometheus-stack が入れるので、
+# Flux の Kustomization monitoring-configs（monitoring に依存）から適用する。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - cert-manager-servicemonitor.yaml
+  - homelab-rules.yaml

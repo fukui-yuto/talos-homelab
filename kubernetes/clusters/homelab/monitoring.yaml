@@ -20,3 +20,22 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
+---
+# 監視の設定（ServiceMonitor・PrometheusRule）。CRD が入ってから適用する。
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: monitoring-configs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: monitoring
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  path: ./kubernetes/monitoring/configs
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

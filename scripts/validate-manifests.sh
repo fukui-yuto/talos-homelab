@@ -29,6 +29,7 @@ for d in \
   kubernetes/infrastructure/controllers \
   kubernetes/infrastructure/configs \
   kubernetes/monitoring \
+  kubernetes/monitoring/configs \
   kubernetes/apps; do
   check "$d" kustomize build "$d"
 done

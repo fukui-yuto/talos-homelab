@@ -1,0 +1,60 @@
+# このラボで足すアラート（kube-prometheus-stack の既定ルールに加えて）。
+# - ディスク: 既定の NodeFilesystem* は残り 5%/3% と遅いので、/var（EPHEMERAL: イメージ・ログ・etcd）と
+#   /var/mnt/local-path（PVC）だけ早めに知らせる。
+# - 証明書: cert-manager は期限の 1/3 前に更新する（90日なら残り30日）。残り14日を切るのは更新の失敗。
+# - Flux の失敗は Flux の通知（notification-controller）で知らせる（M2-2）。
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: homelab
+  namespace: monitoring
+spec:
+  groups:
+    - name: homelab.disk
+      rules:
+        - alert: HomelabDiskSpaceLow
+          expr: |
+            node_filesystem_avail_bytes{mountpoint=~"/var|/var/mnt/local-path"}
+              / node_filesystem_size_bytes{mountpoint=~"/var|/var/mnt/local-path"} < 0.15
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.mountpoint }} の空きが 15% を切った"
+            description: "{{ $labels.mountpoint }} の空きは {{ $value | humanizePercentage }}。/var ならイメージやログ、local-path なら PVC を確かめる。"
+        - alert: HomelabDiskSpaceCritical
+          expr: |
+            node_filesystem_avail_bytes{mountpoint=~"/var|/var/mnt/local-path"}
+              / node_filesystem_size_bytes{mountpoint=~"/var|/var/mnt/local-path"} < 0.05
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.mountpoint }} の空きが 5% を切った"
+            description: "{{ $labels.mountpoint }} の空きは {{ $value | humanizePercentage }}。/var が埋まると etcd が止まる。"
+    - name: homelab.certificates
+      rules:
+        - alert: CertManagerAbsent
+          expr: absent(up{job="cert-manager"} == 1)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "cert-manager の metrics が取れていない"
+            description: "証明書の期限を見張れない。cert-manager の Pod と ServiceMonitor を確かめる。"
+        - alert: CertificateNotReady
+          expr: max by (namespace, name) (certmanager_certificate_ready_status{condition!="True"}) == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "証明書 {{ $labels.namespace }}/{{ $labels.name }} が Ready でない"
+            description: "kubectl -n {{ $labels.namespace }} describe certificate {{ $labels.name }} で理由を見る。"
+        - alert: CertificateExpiringSoon
+          expr: (certmanager_certificate_expiration_timestamp_seconds - time()) < 14 * 24 * 3600
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "証明書 {{ $labels.namespace }}/{{ $labels.name }} の期限が14日を切った"
+            description: "残り {{ $value | humanizeDuration }}。更新に失敗している。cert-manager のログを見る。"
