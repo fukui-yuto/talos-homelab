@@ -416,7 +416,7 @@
       "id": 6,
       "type": "stat",
       "title": "Flux の未同期",
-      "description": "Ready でない Flux のリソース（Kustomization・HelmRelease・ソースなど。一時停止中は除く）の数。No data なら Flux のメトリクスが取れていない。",
+      "description": "Ready でない Flux のリソース（Kustomization・HelmRelease・ソースなど。一時停止中と、Ready の状態を持たない Alert・Provider は除く）の数。No data なら Flux のメトリクスが取れていない。",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -481,7 +481,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "count(gotk_resource_info{ready!=\"True\", suspended!=\"true\"}) or (count(gotk_resource_info) * 0)",
+          "expr": "count(gotk_resource_info{ready!=\"True\", ready!=\"\", suspended!=\"true\"}) or (count(gotk_resource_info) * 0)",
           "instant": true,
           "range": false
         }
@@ -1178,7 +1178,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "gotk_resource_info{ready!=\"True\"}",
+          "expr": "gotk_resource_info{ready!=\"True\", ready!=\"\"}",
           "format": "table",
           "instant": true,
           "range": false
