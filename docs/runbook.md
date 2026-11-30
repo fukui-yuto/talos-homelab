@@ -125,7 +125,7 @@ talosctl -n 192.168.210.13 etcd snapshot "$HOME\.talos-homelab\backup\etcd-$(Get
 
 出力の hash・revision・total keys を控える。置き場所は PC（SSD が 1 枚なので、ノードの中に置かない）。
 
-### 4.2 etcd から復元する 📝
+### 4.2 etcd から復元する ✅（2026-11-30）
 
 etcd が壊れた・データが消えたとき。シングルノードなので、復元すると「スナップショットを取った時点」に戻る。
 
@@ -139,6 +139,13 @@ talosctl -n 192.168.210.13 bootstrap --recover-from=$HOME\.talos-homelab\backup\
 ```
 
 EPHEMERAL（`/var`）を消してもユーザーボリューム `local-path`（PVC のデータ）は消えない。
+
+2026-11-30 に実機で試した結果（スナップショットの前後に目印の ConfigMap を 1 つずつ作り、後のほうが消えることで確かめた）:
+
+- 所要時間は約 6 分。reset から etcd が Preparing になるまで約 1 分、bootstrap からノードが Ready になるまで約 1 分。そのあと全 Pod が Running になるまで約 4 分かかった（EPHEMERAL と一緒にコンテナイメージも消えるので、すべて取り直しになる）。
+- スナップショットより後に作った Kubernetes のオブジェクトは消える。PVC の中身は消えないので、スナップショットより後に書いたデータも残る（etcd と PVC で戻る時点がずれることに注意）。
+- Flux の Kustomization は依存の順に Ready に戻る。待てない場合は `flux reconcile ks <名前>` で早められる。
+- 終わったら `talosctl -n 192.168.210.13 health` と `flux get ks` で確かめる。
 
 ### 4.3 PVC のデータ
 

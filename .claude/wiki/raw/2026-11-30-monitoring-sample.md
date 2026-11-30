@@ -7,3 +7,4 @@
 - サンプルアプリは busybox httpd＋CGI（ConfigMap、defaultMode 0555）で作り、restricted PSA で動いた。Pod を消してもメモが残ることを確かめた。
 - etcd のスナップショットは 28MB で、`$HOME\.talos-homelab\backup\` に置いた。
 - 別のセッションが同時に docs/runbook.md を書いていたので、そのファイルには触らず、結果をメッセージで渡した。
+- etcd の復元（runbook 4.2）を実機で試した。reset で EPHEMERAL を消す → etcd が Preparing になる → bootstrap --recover-from、で全体約6分。スナップショットより後に作った ConfigMap は消え、PVC に後から書いたメモは残った（etcd と PVC で戻る時点がずれる）。イメージも消えるので Pod の立ち上がりに約4分かかった。
