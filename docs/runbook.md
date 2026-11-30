@@ -264,6 +264,19 @@ kubectl -n headlamp create token headlamp-operator --duration=1h   # 閲覧＋Fl
 
 Talos ではコントロールプレーンの一部（etcd・scheduler・controller-manager・kube-proxy）を Prometheus から見ていない（kube-proxy は無く、他は Talos の作りで外から取れないため既定の監視を切った）。それ以外のターゲットはすべて up になっていれば正常。
 
+**ダッシュボード**（Grafana の左の Dashboards。Git の `kubernetes/monitoring/dashboards/` から配られる）
+
+| フォルダ | 何を見るか |
+|---|---|
+| Homelab → **ホームラボ概要** | まずここ。上の段（ノード・CPU・メモリ・ディスク・Flux の未同期・Ready でない Pod・発火中のアラート・証明書の残り日数）が全部緑なら問題なし。色の付いた枠をクリックすると詳しい画面へ。下の表に問題のあるものの名前が出る |
+| Flux | 同期の状態（Cluster Stats）、reconcile の時間・失敗・コントローラーの負荷（Control Plane） |
+| Cilium | agent・operator の状態、Hubble の通信量・drop・DNS（名前空間別もある） |
+| cert-manager | 証明書の Ready と期限 |
+| Kubernetes | kube-prometheus-stack の既定（ノード・Pod・名前空間ごとのリソース） |
+
+- 画面で編集しても保存できない（Git が正）。直すときは Grafana の Export で JSON を取り、ファイルを置き換えて push する。出典と版は [dashboards/README.md](../kubernetes/monitoring/dashboards/README.md)。
+- Flux のリソースの状態は kube-state-metrics が CR を読んで出す（`gotk_resource_info`）。Flux の画面が空なら、Prometheus の Targets で `podMonitor/monitoring/flux-system` と kube-state-metrics が up か見る。
+
 ## 7. 秘密情報
 
 | 起きたこと | やること |

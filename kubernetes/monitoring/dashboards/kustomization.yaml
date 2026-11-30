@@ -1,0 +1,70 @@
+# Grafana のダッシュボード（JSON を ConfigMap にして、Grafana のサイドカーが読み込む）。
+# ラベル grafana_dashboard: "1" が付いた ConfigMap をサイドカーが拾い、注釈 grafana_folder のフォルダに置く
+# （kube-prometheus-stack の grafana.sidecar.dashboards で folderAnnotation を設定）。
+# 出典と版、更新の手順は README.md。JSON はリポジトリに取り込み済みで、実行時に外へ取りに行かない。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    grafana_dashboard: "1"
+configMapGenerator:
+  # 自作: ホームラボ全体を1枚で見る
+  - name: dashboard-homelab-overview
+    files:
+      - homelab/homelab-overview.json
+    options:
+      annotations:
+        grafana_folder: Homelab
+  # Flux（fluxcd/flux2-monitoring-example）
+  - name: dashboard-flux-cluster
+    files:
+      - flux/flux-cluster.json
+    options:
+      annotations:
+        grafana_folder: Flux
+  - name: dashboard-flux-control-plane
+    files:
+      - flux/flux-control-plane.json
+    options:
+      annotations:
+        grafana_folder: Flux
+  # Cilium・Hubble（Cilium の Helm チャート 1.20.5 の files/）
+  - name: dashboard-cilium-agent
+    files:
+      - cilium/cilium-agent.json
+    options:
+      annotations:
+        grafana_folder: Cilium
+  - name: dashboard-cilium-operator
+    files:
+      - cilium/cilium-operator.json
+    options:
+      annotations:
+        grafana_folder: Cilium
+  - name: dashboard-hubble
+    files:
+      - cilium/hubble.json
+    options:
+      annotations:
+        grafana_folder: Cilium
+  - name: dashboard-hubble-network-overview-namespace
+    files:
+      - cilium/hubble-network-overview-namespace.json
+    options:
+      annotations:
+        grafana_folder: Cilium
+  - name: dashboard-hubble-dns-namespace
+    files:
+      - cilium/hubble-dns-namespace.json
+    options:
+      annotations:
+        grafana_folder: Cilium
+  # cert-manager（imusmanmalik/cert-manager-mixin を jsonnet で描画）
+  - name: dashboard-cert-manager
+    files:
+      - cert-manager/cert-manager-overview.json
+    options:
+      annotations:
+        grafana_folder: cert-manager

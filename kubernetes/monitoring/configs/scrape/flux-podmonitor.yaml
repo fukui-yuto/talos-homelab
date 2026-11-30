@@ -1,0 +1,29 @@
+# Flux のコントローラーの metrics（reconcile の回数・時間・失敗、controller-runtime）を取る。
+# 出典: fluxcd/flux2-monitoring-example の monitoring/configs/podmonitor.yaml
+#（コミット 7ab65dc8b90f7a6751d88f18bbb4e1bee33bf334）。名前空間を monitoring に固定しただけ。
+# Flux のリソースの状態（gotk_resource_info）は kube-state-metrics の customResourceState が出す。
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: flux-system
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: flux
+    app.kubernetes.io/component: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - flux-system
+  selector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - helm-controller
+          - source-controller
+          - kustomize-controller
+          - notification-controller
+          - image-automation-controller
+          - image-reflector-controller
+  podMetricsEndpoints:
+    - port: http-prom

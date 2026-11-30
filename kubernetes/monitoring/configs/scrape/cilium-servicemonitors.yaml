@@ -1,0 +1,95 @@
+# Cilium agent・operator・Hubble の metrics を取る。
+# Service は Cilium のチャートが作る（values.yaml の prometheus.metricsService・operator.prometheus.metricsService・
+# hubble.metrics.enabled）。チャートの serviceMonitor.enabled を使わないのは、Cilium は infrastructure 段で
+# ServiceMonitor の CRD より先に入り、作り直しのときに失敗するため。中身はチャート 1.20.5 の
+# templates/*/servicemonitor.yaml に合わせた（間隔だけ 10s → 30s）。
+# Hubble の名前空間別ダッシュボードは変数 cluster（label_values(cilium_version, cluster)）で絞るので、
+# agent と Hubble には cluster="homelab" を付ける。
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: cilium-agent
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/part-of: cilium
+    app.kubernetes.io/name: cilium-agent
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cilium-agent
+  namespaceSelector:
+    matchNames:
+      - kube-system
+  endpoints:
+    - port: metrics
+      interval: 30s
+      honorLabels: true
+      path: /metrics
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: node
+          action: replace
+          replacement: ${1}
+        - targetLabel: cluster
+          action: replace
+          replacement: homelab
+  targetLabels:
+    - k8s-app
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: cilium-operator
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/part-of: cilium
+    app.kubernetes.io/name: cilium-operator
+spec:
+  selector:
+    matchLabels:
+      io.cilium/app: operator
+      name: cilium-operator
+  namespaceSelector:
+    matchNames:
+      - kube-system
+  endpoints:
+    - port: metrics
+      interval: 30s
+      honorLabels: true
+      path: /metrics
+      relabelings:
+        - targetLabel: cluster
+          action: replace
+          replacement: homelab
+  targetLabels:
+    - io.cilium/app
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: hubble
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/part-of: cilium
+    app.kubernetes.io/name: hubble
+spec:
+  selector:
+    matchLabels:
+      k8s-app: hubble
+  namespaceSelector:
+    matchNames:
+      - kube-system
+  endpoints:
+    - port: hubble-metrics
+      interval: 30s
+      honorLabels: true
+      path: /metrics
+      scheme: http
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: node
+          action: replace
+          replacement: ${1}
+        - targetLabel: cluster
+          action: replace
+          replacement: homelab

@@ -1,0 +1,7 @@
+# メトリクスの取得先（PodMonitor・ServiceMonitor）。CRD は kube-prometheus-stack が入れるので、
+# Flux や Cilium のチャートには作らせず、monitoring-configs 段（monitoring に依存）でここから適用する。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - flux-podmonitor.yaml
+  - cilium-servicemonitors.yaml

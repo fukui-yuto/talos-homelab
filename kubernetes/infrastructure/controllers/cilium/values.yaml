@@ -23,6 +23,16 @@ cgroup:
 # ノード 1 台なので operator も 1 つ
 operator:
   replicas: 1
+  # operator の metrics（9963）と、取得用の Service を出す。ServiceMonitor はチャートに作らせず
+  # kubernetes/monitoring/configs/scrape/ に置く（Cilium は ServiceMonitor の CRD より先に入るため）
+  prometheus:
+    enabled: true
+    metricsService: true
+
+# agent の metrics（9962）と、取得用の Service を出す。ServiceMonitor は operator と同じ理由で置かない
+prometheus:
+  enabled: true
+  metricsService: true
 
 # LoadBalancer の IP を家の LAN に出す（IP プールと L2 のポリシーは手順7で置く）
 l2announcements:
@@ -42,3 +52,14 @@ hubble:
     enabled: true
   ui:
     enabled: true
+  # Hubble の metrics（9965、Service hubble-metrics）。Grafana の Hubble のダッシュボードが使うものだけ。
+  # 名前空間別のダッシュボードは source_namespace・destination_namespace のラベルと、
+  # source・destination（ワークロード名）を使う。L7（http）は L7 のポリシーが無いと出ないので入れない。
+  metrics:
+    enabled:
+      - dns:labelsContext=source_namespace,destination_namespace;sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity
+      - drop:labelsContext=source_namespace,destination_namespace;sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity
+      - tcp:labelsContext=source_namespace,destination_namespace;sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity
+      - flow:labelsContext=source_namespace,destination_namespace;sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity
+      - icmp:labelsContext=source_namespace,destination_namespace;sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity
+      - port-distribution
