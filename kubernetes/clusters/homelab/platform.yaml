@@ -1,0 +1,24 @@
+# 運用の土台（通知の受け口と Flux の Provider/Alert、LAN 向けの DNS）。
+# Provider/Alert は Flux 自身の CRD、LB の IP は Cilium が配るので、infrastructure-configs の後でよい。
+# Alertmanager の設定は monitoring 段（kube-prometheus-stack の values）に置いてある。
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: infrastructure-configs
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  path: ./kubernetes/platform
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age

@@ -1,0 +1,26 @@
+# Alertmanager の receiver discord が読む Webhook の URL（SOPS で暗号化）。今は置き場所だけの仮の値。
+# alertmanagerSpec.secrets で /etc/alertmanager/secrets/alertmanager-discord/webhook_url に載る。
+# 本物に替える: scripts/set-discord-webhook.ps1
+apiVersion: v1
+kind: Secret
+metadata:
+    name: alertmanager-discord
+    namespace: monitoring
+type: Opaque
+stringData:
+    webhook_url: ENC[AES256_GCM,data:/0NOeY9D0E6MNk7Rdn3d5l1khMPnYWrWulZhcKKDggUPA+xbmFJP9KP2EvmOMb2OCVE=,iv:PeWGHGGZJjoxvTRvoJmOJBU3A1U5o4A/3ni2CONw+tU=,tag:oR2fYTCt7F+V6GI/66wlCQ==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBPYzdoUDUrK21zOHdHM2d2
+            SjRMZEdHMjVUWHdYVVRCUjNpZk5IQSs5dlZFClU2VElFcW5kaXJCSmd2VjExREJV
+            L1I2NUowdE42bUFuK2EycU1LaEdybzAKLS0tIDcxZ2NORnoyRUJ4RmQvaDd6aHRS
+            MEs1dXRaRitTMFdXV09pam52ZStWQ0UKcbowlrfhjfORD9IvLg5t8bkDkmftOYTI
+            PMTPyo0srKqWtdeLLsiaOrUNhs3TtbsjHQWzovuWPbiuZlxB6SZsjA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1vnv032dlryyrwhat6rwuccuc6msy22xj32jlrp0wz8gs6zamxuhscntk7c
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-11-30T15:34:45Z"
+    mac: ENC[AES256_GCM,data:zMejZXfWR5M5Gu6cLlxrIaE60avjSFzGfE+0Gwhmjhh7X4CQevc1vcng3l4PvzLrHEW9DSsZjkSkHDZ0KKUsPuvgL45PW97jq2w4UK8X5xMT3Sx9X0SSVlNoal6le/bCESv/iBJqFHrlYEFoOHD/RCP2SCW7UB3b12yNYf4EAMw=,iv:cpbTQgSYmF6zbPX/jlVViduaS8UnHjPti46at0Pqxzs=,tag:xGblT8C4yszqX/rf5yUiBQ==,type:str]
+    version: 3.13.3

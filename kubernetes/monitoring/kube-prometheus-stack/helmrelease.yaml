@@ -52,7 +52,62 @@ spec:
                   storage: 20Gi
 
     alertmanager:
+      # 通知の振り分け（M2-2）。receiver は 2 つ:
+      #   sink    : クラスタ内のテスト用の受け口（今の送り先。ログで見る）
+      #   discord : Discord。Secret alertmanager-discord の webhook_url ファイルを読む
+      # Discord に切り替える: route.receiver を discord にして push（手順は scripts/set-discord-webhook.ps1）。
+      # Watchdog（常に鳴る死活監視）と InfoInhibitor は 'null' に捨てる。
+      config:
+        global:
+          resolve_timeout: 5m
+        inhibit_rules:
+          - source_matchers:
+              - 'severity = critical'
+            target_matchers:
+              - 'severity =~ warning|info'
+            equal: ['namespace', 'alertname']
+          - source_matchers:
+              - 'severity = warning'
+            target_matchers:
+              - 'severity = info'
+            equal: ['namespace', 'alertname']
+          - source_matchers:
+              - 'alertname = InfoInhibitor'
+            target_matchers:
+              - 'severity = info'
+            equal: ['namespace']
+          - target_matchers:
+              - 'alertname = InfoInhibitor'
+        route:
+          group_by: ['namespace', 'alertname']
+          group_wait: 30s
+          group_interval: 5m
+          repeat_interval: 12h
+          receiver: sink
+          routes:
+            - receiver: 'null'
+              matchers:
+                - alertname =~ "InfoInhibitor|Watchdog"
+        receivers:
+          - name: 'null'
+          - name: sink
+            webhook_configs:
+              - url: http://webhook-sink.notifications.svc:8080/cgi-bin/hook.cgi
+                send_resolved: true
+          - name: discord
+            discord_configs:
+              - webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord/webhook_url
+                send_resolved: true
       alertmanagerSpec:
+        # /etc/alertmanager/secrets/<名前>/ に載る（SOPS の Secret。alertmanager-discord.sops.yaml）
+        secrets:
+          - alertmanager-discord
+        resources:
+          requests:
+            cpu: 10m
+            memory: 48Mi
+          limits:
+            memory: 128Mi
         storage:
           volumeClaimTemplate:
             spec:
