@@ -4,5 +4,3 @@ resources:
   - namespace.yaml
   - ollama/ollama.yaml
   - ollama/pull-models.yaml
-  - kubernetes-mcp-server/kubernetes-mcp-server.yaml
-  - kagent/kagent.yaml
