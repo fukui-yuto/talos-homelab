@@ -1,0 +1,68 @@
+# Trivy Operator（chart 0.38.1 = アプリ 0.36.1、2026-10-29 公開）: 動いている Pod のイメージの脆弱性と、
+# 設定の問題を VulnerabilityReport / ConfigAuditReport などの CR にして報告する。
+# 版の上げ方: イメージのダイジェストは mirror.gcr.io の manifest の Docker-Content-Digest（Renovate が追えるように tag@digest の形）。
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: trivy-operator
+  namespace: trivy-system
+spec:
+  interval: 30m
+  timeout: 10m
+  releaseName: trivy-operator
+  chart:
+    spec:
+      chart: trivy-operator
+      version: 0.38.1
+      sourceRef:
+        kind: HelmRepository
+        name: aqua
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  values:
+    image:
+      # tag の後ろにダイジェストを付けると、タグが書き換えられても別のイメージは引かない。
+      tag: "0.36.1@sha256:05191a514247ae644dd5cc71306a94f44faff0a6a3fa817235911b911ecebcb9"
+
+    # シングルノード（8 スレッド）なので、同時に走らせる scan Job は 1 つにする。
+    operator:
+      scanJobsConcurrentLimit: 1
+      scanJobTimeout: 10m
+      # 重い・使わないものは切る。
+      sbomGenerationEnabled: false # SBOM の CR は大きく、etcd を太らせる
+      clusterComplianceEnabled: false # CIS などの定期集計。ノードに hostPath が要るので使わない
+      infraAssessmentScannerEnabled: false # node-collector（hostPath の Job）が要る。Talos には /etc/kubernetes 等も無い
+      exposedSecretScannerEnabled: true
+      configAuditScannerEnabled: true
+      rbacAssessmentScannerEnabled: true
+      # 報告は 24 時間で再生成される（既定）。Prometheus の指標は報告から作る。
+      metricsFindingsEnabled: true
+
+    trivy:
+      image:
+        tag: "0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c"
+      # Standalone: scan Job ごとに脆弱性 DB を取りに行く。ClientServer（サーバー常駐 1GiB + PVC）よりメモリが軽いので、
+      # 合計メモリ上限 3GiB の枠のために Standalone にした。Job は 1 つずつなので DB の取得は多くない。
+      mode: Standalone
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          cpu: "1"
+          memory: 768Mi
+
+    # operator 本体
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 384Mi
+
+    # nodeCollector は infraAssessment を切ったので使わない。
+    # ServiceMonitor はチャートに任せず、CRD の入る monitoring の後の段（security-configs）で置く。
+    serviceMonitor:
+      enabled: false

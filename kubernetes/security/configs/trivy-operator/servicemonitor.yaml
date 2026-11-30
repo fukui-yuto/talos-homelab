@@ -1,0 +1,17 @@
+# Trivy Operator のメトリクス（脆弱性・設定監査の件数）を Prometheus に取らせる。
+# CRD（ServiceMonitor）は kube-prometheus-stack が入れるので、monitoring に依存する security-configs の段に置く。
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: trivy-operator
+  namespace: trivy-system
+  labels:
+    app.kubernetes.io/name: trivy-operator
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: trivy-operator
+  endpoints:
+    - port: metrics
+      interval: 60s
+      honorLabels: true

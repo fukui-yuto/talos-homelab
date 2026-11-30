@@ -1,0 +1,42 @@
+# MutatingAdmissionPolicy（admissionregistration.k8s.io/v1、K8s 1.37 で GA。クラスタの API 一覧で確認済み）。
+# 適用範囲は VAP と同じく、ラベル homelab.dev/policy=enforced の namespace の Pod だけ。
+# 既定のラベル homelab.dev/policy-checked=true を Pod に足す（ポリシーの対象になった印。Hubble や監視で絞り込むのに使える）。
+# 既に同じキーのラベルがあるときは何もしない（利用者の指定を上書きしない）。
+# MAP は VAP より先に評価されるので、足したラベルも検証に見える。
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: homelab-default-labels
+spec:
+  failurePolicy: Ignore # 付与に失敗しても Pod の作成は止めない（ラベルは必須ではないため）
+  reinvocationPolicy: Never
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: no-policy-checked-label
+      expression: >-
+        !has(object.metadata.labels) || !('homelab.dev/policy-checked' in object.metadata.labels)
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          Object{
+            metadata: Object.metadata{
+              labels: {"homelab.dev/policy-checked": "true"}
+            }
+          }
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: homelab-default-labels
+spec:
+  policyName: homelab-default-labels
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        homelab.dev/policy: enforced

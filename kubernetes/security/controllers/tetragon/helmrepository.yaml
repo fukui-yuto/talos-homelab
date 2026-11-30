@@ -1,0 +1,10 @@
+# Cilium プロジェクト公式の Helm リポジトリ（Tetragon は Cilium/Isovalent の eBPF ランタイムセキュリティ）。
+# Cilium 本体の HelmRepository は kube-system にあるので、namespace ごとに別に置く。
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: cilium
+  namespace: tetragon
+spec:
+  interval: 1h
+  url: https://helm.cilium.io/

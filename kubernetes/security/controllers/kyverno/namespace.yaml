@@ -1,0 +1,8 @@
+# Kyverno の Pod は特権が要らない。いちばん厳しい restricted で動かす。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kyverno
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted

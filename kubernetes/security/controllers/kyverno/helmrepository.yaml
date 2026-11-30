@@ -1,0 +1,9 @@
+# Kyverno 公式の Helm リポジトリ（Kyverno プロジェクト本体が配布。CNCF Graduated）。
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: kyverno
+  namespace: kyverno
+spec:
+  interval: 1h
+  url: https://kyverno.github.io/kyverno/

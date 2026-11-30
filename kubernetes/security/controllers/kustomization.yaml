@@ -1,0 +1,8 @@
+# セキュリティ系のコントローラー（Kyverno・Trivy Operator・Tetragon）。CRD もここで入る。
+# CR（ポリシー・ServiceMonitor など）は security-configs の段（../configs）に置く。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - kyverno
+  - trivy-operator
+  - tetragon

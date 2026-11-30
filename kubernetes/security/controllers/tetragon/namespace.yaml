@@ -1,0 +1,8 @@
+# Tetragon のエージェントはカーネル（eBPF）に入り込むため、hostNetwork・hostPath・SYS_ADMIN などが要る。
+# restricted / baseline では動かないので privileged（理由はこれだけ。この namespace には Tetragon 以外を置かない）。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tetragon
+  labels:
+    pod-security.kubernetes.io/enforce: privileged

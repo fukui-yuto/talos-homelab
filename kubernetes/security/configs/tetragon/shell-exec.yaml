@@ -1,0 +1,32 @@
+# Pod の中でシェルが起動したら記録する（kubectl exec -- sh、侵入後のシェル起動の検知）。
+# security_bprm_check はプログラムを実行する直前に呼ばれるカーネル関数。引数 0 は実行ファイルのパス。
+# ホストのプロセス（Pid namespace がホストと同じもの）は除き、コンテナの中だけを見る。
+# 動作は Post（記録だけ）。止める（Sigkill）ことはしない。
+# イベントは tetragon namespace の Pod のログ（export-stdout コンテナ）に process_kprobe として出る。
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: shell-exec-in-pod
+spec:
+  kprobes:
+    - call: security_bprm_check
+      syscall: false
+      args:
+        - index: 0
+          type: linux_binprm
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+          matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchActions:
+            - action: Post

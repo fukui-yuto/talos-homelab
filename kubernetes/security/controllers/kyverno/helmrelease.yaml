@@ -1,0 +1,53 @@
+# Kyverno（chart 3.10.0 = アプリ v1.20.0、2026-11-12 公開）。
+# VAP では書きにくいこと（namespace を作ったら NetworkPolicy を生成する、イメージ署名の検証）を担当する。
+# VAP との使い分けは .claude/wiki/patterns/vap-vs-kyverno.md。
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kyverno
+  namespace: kyverno
+spec:
+  interval: 30m
+  timeout: 10m
+  releaseName: kyverno
+  chart:
+    spec:
+      chart: kyverno
+      version: 3.10.0
+      sourceRef:
+        kind: HelmRepository
+        name: kyverno
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  values:
+    # シングルノードなので各 1 レプリカ（既定の replicas は未指定 = 1）。メモリ上限は合計 1GiB 弱に収める。
+    admissionController:
+      container:
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 384Mi
+    backgroundController:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 192Mi
+    reportsController:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 192Mi
+    # 使わない: 古い ClusterPolicy / リソースの定期削除用
+    cleanupController:
+      enabled: false
+    webhooksCleanup:
+      # アンインストール時の webhook 掃除。常駐はしない（Helm の pre-delete フック）。
+      enabled: true

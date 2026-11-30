@@ -1,0 +1,40 @@
+# セキュリティ系のコントローラー（Kyverno・Trivy Operator・Tetragon）。CRD もここで入る。
+# 基盤（Cilium・cert-manager・local-path）が揃ってから入れる。
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: security
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: infrastructure-configs
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  path: ./kubernetes/security/controllers
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+# セキュリティの設定（ポリシー・ServiceMonitor・ダッシュボード）。
+# Kyverno・Tetragon の CRD は security が、ServiceMonitor の CRD は monitoring が入れるので、両方に依存する。
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: security-configs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: security
+    - name: monitoring
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  path: ./kubernetes/security/configs
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

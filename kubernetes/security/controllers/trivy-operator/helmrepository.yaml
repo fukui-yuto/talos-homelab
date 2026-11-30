@@ -1,0 +1,10 @@
+# Aqua Security 公式の Helm リポジトリ（Trivy Operator の配布元）。
+# 2026-03 に Trivy で悪意ある版とタグの書き換えがあったので、イメージはタグだけでなくダイジェストで固定する（helmrelease.yaml）。
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: aqua
+  namespace: trivy-system
+spec:
+  interval: 1h
+  url: https://aquasecurity.github.io/helm-charts/

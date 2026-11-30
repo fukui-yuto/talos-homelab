@@ -1,0 +1,101 @@
+# ValidatingAdmissionPolicy（API 版 admissionregistration.k8s.io/v1、K8s 1.37 で GA。クラスタの API 一覧で確認済み）。
+# VAP は API サーバーの中で CEL を評価するので、Kyverno のような別 Pod が要らず、止まる心配も無い。
+#
+# 適用範囲: ラベル homelab.dev/policy=enforced が付いた namespace の Pod だけ。
+# Helm チャートの多くは resources.requests が無く、全体に掛けると基盤が壊れるため、段階的に広げる。
+# 広げるとき: namespace にラベルを付けるだけでよい（ポリシーの変更は要らない）。
+#
+# 運用の段階: まず validationActions を [Warn, Audit] にして様子を見て、問題が無ければ [Deny, Audit] に上げる。
+# Pod だけを見る理由: Deployment などは Pod を作るので、Pod で止めれば作成元を問わず効く。
+# CREATE だけを見る理由: Pod の spec はほぼ不変で、UPDATE まで見ると既存 Pod のラベル更新まで止まる。
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: homelab-no-latest-tag
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  variables:
+    # initContainers も対象。ephemeralContainers（kubectl debug）は調査用なので対象外。
+    - name: containers
+      expression: >-
+        object.spec.containers +
+        (has(object.spec.initContainers) ? object.spec.initContainers : [])
+  validations:
+    # タグ無し（= latest 扱い）と :latest を禁じる。ダイジェスト（@sha256:...）があれば内容が固定されるので許す。
+    # イメージ名の最後の「/」より後ろに「:」があればタグあり（レジストリのポート localhost:5000/x を誤判定しない）。
+    - expression: >-
+        variables.containers.all(c,
+          c.image.contains('@') ||
+          (c.image.split('/')[size(c.image.split('/')) - 1].contains(':') &&
+           !c.image.endsWith(':latest')))
+      messageExpression: >-
+        'イメージにタグが無いか :latest です（版を固定してください）: ' +
+        variables.containers.filter(c,
+          !(c.image.contains('@') ||
+            (c.image.split('/')[size(c.image.split('/')) - 1].contains(':') &&
+             !c.image.endsWith(':latest')))).map(c, c.name + '=' + c.image).join(', ')
+      reason: Invalid
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: homelab-require-requests
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  variables:
+    - name: containers
+      expression: >-
+        object.spec.containers +
+        (has(object.spec.initContainers) ? object.spec.initContainers : [])
+  validations:
+    # すべてのコンテナに cpu と memory の requests を必須にする（スケジューラーの判断と、Pod の QoS のため）。
+    - expression: >-
+        variables.containers.all(c,
+          has(c.resources) && has(c.resources.requests) &&
+          'cpu' in c.resources.requests && 'memory' in c.resources.requests)
+      messageExpression: >-
+        'resources.requests（cpu と memory）が無いコンテナがあります: ' +
+        variables.containers.filter(c,
+          !(has(c.resources) && has(c.resources.requests) &&
+            'cpu' in c.resources.requests && 'memory' in c.resources.requests)).map(c, c.name).join(', ')
+      reason: Invalid
+---
+# バインディング: どの namespace に、どの動作で適用するか。
+# validationActions: Warn（kubectl に警告を出す）と Audit（監査ログに残す）だけ → 通るが記録される。
+# 確認できたら Deny を足す（Deny + Audit）。
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: homelab-no-latest-tag
+spec:
+  policyName: homelab-no-latest-tag
+  validationActions: [Deny, Audit]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        homelab.dev/policy: enforced
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: homelab-require-requests
+spec:
+  policyName: homelab-require-requests
+  validationActions: [Deny, Audit]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        homelab.dev/policy: enforced
