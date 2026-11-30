@@ -29,6 +29,9 @@ patches:
         name: local-path
         annotations:
           storageclass.kubernetes.io/is-default-class: "true"
+          # 新しく作る PV を hostPath ではなく local にする。Velero のファイル単位のバックアップ（Kopia）は
+          # hostPath の PV を黙って飛ばすが、local の PV なら取れる（M5-2）。既存の PV は変わらない。
+          defaultVolumeType: local
   # hostPath を使うので、Talos の既定（baseline）より緩める
   - patch: |-
       apiVersion: v1
