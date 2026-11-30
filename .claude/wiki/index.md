@@ -13,3 +13,5 @@ WikiSkillループ: raw/（生ログ）→ patterns/（パターン）→ ../ski
 | [gh-active-account-404](patterns/gh-active-account-404.md) | 失敗 | gh api の設定変更が 404 | アクティブアカウントが所有者でない | その1回だけ `GH_TOKEN=$(gh auth token -u 所有者)` |
 | [talos-rebuild-without-usb](patterns/talos-rebuild-without-usb.md) | 手順 | 作り直しで起動しない・ノードを見失う | 素の reset はブート領域まで消す、STATE を消すと DHCP の IP になる | ラベルを指定して消し、ポート 50000 で探す |
 | [flux-remote-resource-hang](patterns/flux-remote-resource-hang.md) | 失敗 | Flux の段が Reconciliation in progress のまま全部止まる | kustomization が GitHub の外部マニフェストを毎回取りに行き、取得が固まる | controller を再起動し、外部マニフェストは vendor/ に取り込む |
+| [helmrelease-valuesfrom-watch](patterns/helmrelease-valuesfrom-watch.md) | 失敗 | values の ConfigMap を変えても Helm が upgrade しない | helm-controller は参照先の変更を監視しない（interval 待ち） | ConfigMap に `reconcile.fluxcd.io/watch: Enabled` |
+| [headlamp-plugin-pinned](patterns/headlamp-plugin-pinned.md) | 手順 | Headlamp のプラグインを固定した版で入れたい | 公式イメージは遅れ、プラグインマネージャーは latest | init コンテナで tarball を SHA256 照合して展開 |

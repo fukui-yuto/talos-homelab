@@ -15,3 +15,4 @@
 - 2026-11-30: etcd の復元（runbook 4.2）を実機で通した。約6分。etcd と PVC で戻る時点がずれることを確かめた。
 - 2026-11-30: 作り直し訓練（手順11）を実機で通した。約20分。Flux は PAT なしの Deploy Key 方式に変えた（R0 解決）。パターン talos-rebuild-without-usb を追加。M1 完了。
 - 2026-12-01: ポートフォリオ向けの仕上げ（README の図・画面・見どころ、CI の検査）と M2-3・M2-4。Flux が GitHub の取得で固まったので外部マニフェストを vendor/ に取り込んだ。パターン flux-remote-resource-hang を追加。
+- 2026-12-01: Headlamp＋Flux プラグイン、状態要約コマンド（cluster-status）、M3-4 ダッシュボード、M4-2 既定拒否（headlamp・sample）、requests・limits と PriorityClass。パターン helmrelease-valuesfrom-watch・headlamp-plugin-pinned を追加。
