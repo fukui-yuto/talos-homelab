@@ -11,15 +11,6 @@
   },
   "customManagers": [
     {
-      "description": "Gateway API の CRD（releases/download/<版>/ の URL）",
-      "customType": "regex",
-      "managerFilePatterns": ["/^kubernetes/.+\\.ya?ml$/"],
-      "matchStrings": [
-        "https://github\\.com/(?<depName>kubernetes-sigs/gateway-api)/releases/download/(?<currentValue>v[^/\\s]+)/"
-      ],
-      "datasourceTemplate": "github-releases"
-    },
-    {
       "description": "scripts/vendor-remote.sh で取り込む外部マニフェスト（# renovate: の注記の次の行の版）。PR では版の行だけ変わるので、スクリプトを実行して vendor/ の差分も足す（足さないと CI が落ちる）",
       "customType": "regex",
       "managerFilePatterns": ["/^scripts/vendor-remote\\.sh$/"],

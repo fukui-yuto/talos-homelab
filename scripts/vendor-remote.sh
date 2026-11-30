@@ -17,6 +17,8 @@ cd "$(dirname "$0")/.."
 LOCAL_PATH_PROVISIONER_VERSION=v0.0.37
 # renovate: datasource=github-tags depName=alex1989hu/kubelet-serving-cert-approver
 KUBELET_SERVING_CERT_APPROVER_VERSION=v0.12.1
+# renovate: datasource=github-releases depName=kubernetes-sigs/gateway-api
+GATEWAY_API_VERSION=v1.6.3
 
 header() {
   printf '# このファイルは scripts/vendor-remote.sh が作る。手で編集しない。\n# 取得元: %s\n' "$1"
@@ -32,4 +34,10 @@ ap_src="https://raw.githubusercontent.com/alex1989hu/kubelet-serving-cert-approv
 mkdir -p "$ap_dir"
 { header "$ap_src"; curl -fsSL --retry 3 "$ap_src"; } > "$ap_dir/kubelet-serving-cert-approver.yaml"
 
-echo "取り込みました: $lp_dir/local-path-storage.yaml, $ap_dir/kubelet-serving-cert-approver.yaml"
+# Gateway API の CRD（standard チャネル）。Cilium の版が求める版に合わせる。
+gw_dir=kubernetes/infrastructure/controllers/gateway-api/vendor
+gw_src="https://github.com/kubernetes-sigs/gateway-api/releases/download/${GATEWAY_API_VERSION}/standard-install.yaml"
+mkdir -p "$gw_dir"
+{ header "$gw_src"; curl -fsSL --retry 3 "$gw_src"; } > "$gw_dir/standard-install.yaml"
+
+echo "取り込みました: $lp_dir/local-path-storage.yaml, $ap_dir/kubelet-serving-cert-approver.yaml, $gw_dir/standard-install.yaml"
