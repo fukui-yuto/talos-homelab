@@ -1,0 +1,8 @@
+# Headlamp は特権を要らないので、いちばん厳しい restricted で動かす
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: headlamp
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted

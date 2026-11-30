@@ -210,6 +210,7 @@ flowchart TB
 | ネットワーク観測 | Hubble（UI は Gateway で公開、または port-forward） | ✅ / 🆕 M3 |
 | アラート | Alertmanager → Discord。最初は「ノード・ディスク・証明書の期限・Flux の失敗・PVC の残り」に絞る | 🆕 M2 |
 | 画面 | Grafana（`https://grafana.home.arpa`）。ダッシュボードは Git で管理（ConfigMap ＋ サイドカーの読み込み） | ✅ / 🆕 M3 |
+| クラスタの画面 | Headlamp ＋ Flux プラグイン（`https://headlamp.home.arpa`）。ログインは期限付きの ServiceAccount トークン（閲覧用・運用用）。Headlamp 自身には権限を付けない | 🟡 |
 
 ### 4.7 セキュリティとポリシー
 

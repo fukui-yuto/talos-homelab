@@ -1,0 +1,107 @@
+# Headlamp（chart 0.46.0）: クラスタの状態を見る Web UI。Flux プラグインで Kustomization・HelmRelease の同期状態も見る。
+# https://headlamp.home.arpa（Gateway gateway/homelab の https）。
+# ログインは ServiceAccount のトークン（rbac.yaml と runbook 6.3）。Headlamp 自身の ServiceAccount には権限を付けない。
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: headlamp
+  namespace: headlamp
+spec:
+  interval: 30m
+  timeout: 10m
+  releaseName: headlamp
+  chart:
+    spec:
+      chart: headlamp
+      version: 0.46.0
+      sourceRef:
+        kind: HelmRepository
+        name: headlamp
+  values:
+    # 既定では Headlamp の ServiceAccount に cluster-admin が付く。
+    # 画面の操作は各ユーザーのトークンの権限で行うので、Headlamp 自身には何も付けない。
+    clusterRoleBinding:
+      create: false
+
+    config:
+      pluginsDir: /headlamp/plugins
+
+    # Flux プラグイン: リリースの tarball を落とし、SHA256 を確かめてから展開する。
+    # 公式のプラグインイメージは更新が遅れている（v0.7.0 止まり）ので使わない。
+    # 版を上げるとき: Artifact Hub の headlamp_flux の archive-url と archive-checksum に合わせる。
+    initContainers:
+      - name: install-flux-plugin
+        image: docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+        env:
+          - name: PLUGIN_URL
+            value: https://github.com/headlamp-k8s/plugins/releases/download/flux-0.8.0/headlamp-k8s-flux-0.8.0.tar.gz
+          - name: PLUGIN_SHA256
+            value: 48abf409e6f6e5b7898532d036e38c3d8b4329d646f2b3bf9af10f5f5a2b924f
+        command:
+          - /bin/sh
+          - -euc
+          - |
+            wget -q -O /tmp/plugin.tgz "$PLUGIN_URL"
+            echo "$PLUGIN_SHA256  /tmp/plugin.tgz" | sha256sum -c -
+            tar xzf /tmp/plugin.tgz -C /headlamp/plugins
+            ls /headlamp/plugins
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 100
+          runAsGroup: 101
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 64Mi
+        volumeMounts:
+          - name: plugins
+            mountPath: /headlamp/plugins
+          - name: tmp
+            mountPath: /tmp
+
+    volumes:
+      - name: plugins
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
+    volumeMounts:
+      - name: plugins
+        mountPath: /headlamp/plugins
+      - name: tmp
+        mountPath: /tmp
+
+    podSecurityContext:
+      fsGroup: 101
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      runAsNonRoot: true
+      privileged: false
+      runAsUser: 100
+      runAsGroup: 101
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: ["ALL"]
+
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+
+    httpRoute:
+      enabled: true
+      hostnames:
+        - headlamp.home.arpa
+      parentRefs:
+        - name: homelab
+          namespace: gateway
+          sectionName: https

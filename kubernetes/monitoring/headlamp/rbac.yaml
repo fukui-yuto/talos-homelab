@@ -1,0 +1,74 @@
+# Headlamp にログインするための ServiceAccount。トークンは保存せず、必要なときに期限付きで発行する。
+#   閲覧: kubectl -n headlamp create token headlamp-viewer   --duration=8h
+#   運用: kubectl -n headlamp create token headlamp-operator --duration=1h
+# 期限前に無効にしたいときは ServiceAccount を消して Flux に作り直させる。
+#
+# viewer: 組み込みの view（Secret は見えない）。Flux の CRD は flux-view が view に集約されるので見える。
+# operator: view に加えて、Flux の reconcile・suspend・resume（注釈と spec.suspend の patch）と、
+#           Deployment などの再起動（rollout restart も patch）。削除・作成・Secret の閲覧はできない。
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: headlamp-viewer
+  namespace: headlamp
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: headlamp-operator
+  namespace: headlamp
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: headlamp-viewer
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: headlamp-viewer
+    namespace: headlamp
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: headlamp-operator-view
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: headlamp-operator
+    namespace: headlamp
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: headlamp-operator
+rules:
+  - apiGroups:
+      - source.toolkit.fluxcd.io
+      - kustomize.toolkit.fluxcd.io
+      - helm.toolkit.fluxcd.io
+      - notification.toolkit.fluxcd.io
+    resources: ["*"]
+    verbs: ["patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets"]
+    verbs: ["patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: headlamp-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: headlamp-operator
+subjects:
+  - kind: ServiceAccount
+    name: headlamp-operator
+    namespace: headlamp

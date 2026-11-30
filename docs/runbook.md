@@ -209,7 +209,7 @@ GH_TOKEN=$(gh auth token --user fukui-yuto) gh repo deploy-key list -R fukui-yut
 ルーターの DNS に登録できるまでは、管理者の PowerShell で hosts に足す。サービスを足したら行も足す。
 
 ```powershell
-Add-Content -Path C:\Windows\System32\drivers\etc\hosts -Value "192.168.210.240 grafana.home.arpa sample.home.arpa"
+Add-Content -Path C:\Windows\System32\drivers\etc\hosts -Value "192.168.210.240 grafana.home.arpa sample.home.arpa headlamp.home.arpa"
 Resolve-DnsName grafana.home.arpa
 ```
 
@@ -235,11 +235,23 @@ curl.exe -I https://grafana.home.arpa
 |---|---|---|
 | Grafana | `https://grafana.home.arpa` | ユーザー `admin`。パスワードは SOPS の Secret `monitoring/grafana-admin`（下のコマンド） |
 | サンプルのメモ帳 | `https://sample.home.arpa` | 認証なし。データは PVC `sample/sample-data`（1Gi） |
+| Headlamp（クラスタの画面） | `https://headlamp.home.arpa` | ServiceAccount のトークンを貼る（下のコマンド）。閲覧用と運用用の2つ |
 
 ```powershell
 $b64 = kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}'
 [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64))
 ```
+
+Headlamp のトークンは保存せず、使うたびに期限付きで発行する（期限が切れたら発行し直す）。
+
+```powershell
+kubectl -n headlamp create token headlamp-viewer --duration=8h     # 閲覧だけ（Secret は見えない）
+kubectl -n headlamp create token headlamp-operator --duration=1h   # 閲覧＋Flux の reconcile・suspend・resume、Deployment の再起動
+```
+
+- 左のメニューの「Flux」で Kustomization・HelmRelease・ソースの Ready と直近のエラーが見られる。Flux が管理するリソースは、画面からの編集・削除が隠される（Git で直す）。
+- 削除や作成など強い操作は、画面ではなく Git か `kubectl`（管理者の kubeconfig）で行う。
+- トークンを漏らしたら `kubectl -n headlamp delete sa headlamp-operator`。Flux が作り直し、それまでに発行したトークンは無効になる。
 
 Talos ではコントロールプレーンの一部（etcd・scheduler・controller-manager・kube-proxy）を Prometheus から見ていない（kube-proxy は無く、他は Talos の作りで外から取れないため既定の監視を切った）。それ以外のターゲットはすべて up になっていれば正常。
 
