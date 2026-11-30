@@ -1,9 +1,10 @@
-# local-path-provisioner v0.0.37。保存先は Talos の UserVolume（/var/mnt/local-path）。
+# local-path-provisioner。保存先は Talos の UserVolume（/var/mnt/local-path）。
+# 版と取り込みは scripts/vendor-remote.sh（GitHub から毎回取らず、vendor/ に置いたものを使う）。
 # 参考: https://docs.siderolabs.com/kubernetes-guides/csi/local-storage
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - github.com/rancher/local-path-provisioner/deploy?ref=v0.0.37
+  - vendor/local-path-storage.yaml
 patches:
   - patch: |-
       kind: ConfigMap

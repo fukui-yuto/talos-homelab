@@ -41,3 +41,9 @@ jobs:
 
       - name: マニフェストの検査
         run: bash scripts/validate-manifests.sh
+
+      - name: 取り込んだ外部マニフェスト（vendor/）が版と合っているか
+        # scripts/vendor-remote.sh の版を変えたのに取り込み直していない PR を落とす
+        run: |
+          bash scripts/vendor-remote.sh
+          git diff --exit-code -- kubernetes/

@@ -1,0 +1,104 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Asia/Tokyo",
+  "minimumReleaseAge": "7 days",
+  "automerge": false,
+  "dependencyDashboard": true,
+  "ignorePaths": ["kubernetes/clusters/homelab/flux-system/gotk-components.yaml"],
+  "flux": {
+    "managerFilePatterns": ["/^kubernetes/.+\\.ya?ml$/"]
+  },
+  "customManagers": [
+    {
+      "description": "Gateway API の CRD（releases/download/<版>/ の URL）",
+      "customType": "regex",
+      "managerFilePatterns": ["/^kubernetes/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "https://github\\.com/(?<depName>kubernetes-sigs/gateway-api)/releases/download/(?<currentValue>v[^/\\s]+)/"
+      ],
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "description": "scripts/vendor-remote.sh で取り込む外部マニフェスト（# renovate: の注記の次の行の版）。PR では版の行だけ変わるので、スクリプトを実行して vendor/ の差分も足す（足さないと CI が落ちる）",
+      "customType": "regex",
+      "managerFilePatterns": ["/^scripts/vendor-remote\\.sh$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n[A-Z_]+=(?<currentValue>\\S+)"
+      ]
+    },
+    {
+      "description": "Talos のインストーラーイメージ（factory.talos.dev/metal-installer/<schematic>:<版>）",
+      "customType": "regex",
+      "managerFilePatterns": ["/^talos/.+\\.(ya?ml|md)$/"],
+      "matchStrings": [
+        "factory\\.talos\\.dev/metal-installer/[0-9a-f]+:(?<currentValue>v[0-9][^\\s`'\"]*)"
+      ],
+      "depNameTemplate": "siderolabs/talos",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "description": "talosctl の版（talos/README.md の表と winget のコマンド）。版に v が付かないので外して比べる",
+      "customType": "regex",
+      "managerFilePatterns": ["/^talos/.+\\.md$/", "/^scripts/.+/", "/^docs/.+\\.md$/"],
+      "matchStrings": [
+        "\\|\\s*talosctl\\s*\\|[^|\\n]*\\|\\s*(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\\s*\\|",
+        "winget install --id Sidero\\.talosctl --version (?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)"
+      ],
+      "depNameTemplate": "siderolabs/talos",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "description": "CI の KUSTOMIZE_VERSION（SHA256 とセットなので承認制）",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": ["KUSTOMIZE_VERSION: (?<currentValue>[0-9][^\\s]*)"],
+      "depNameTemplate": "kubernetes-sigs/kustomize",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^kustomize/v(?<version>.+)$"
+    },
+    {
+      "description": "CI の KUBECONFORM_VERSION（SHA256 とセットなので承認制）",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": ["KUBECONFORM_VERSION: (?<currentValue>[0-9][^\\s]*)"],
+      "depNameTemplate": "yannh/kubeconform",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "description": "CI の GITLEAKS_VERSION（SHA256 とセットなので承認制）",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": ["GITLEAKS_VERSION: (?<currentValue>[0-9][^\\s]*)"],
+      "depNameTemplate": "gitleaks/gitleaks",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "gotk-components.yaml は flux install --export の生成物。Renovate は触らない（手で flux install し直す）",
+      "matchFileNames": ["kubernetes/clusters/homelab/flux-system/**"],
+      "enabled": false
+    },
+    {
+      "description": "SHA256 は Renovate で更新できない。版だけ上がって CI が落ちるのを避けるため、Dashboard で承認したときだけ PR を作る",
+      "matchFileNames": [".github/workflows/**"],
+      "matchManagers": ["custom.regex"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "GitHub Actions は commit SHA 固定を保つ",
+      "matchManagers": ["github-actions"],
+      "pinDigests": true
+    },
+    {
+      "description": "Talos のマイナー・メジャー上げは Dashboard で承認してから手で読む（Kubernetes の版も一緒に動くため）",
+      "matchDepNames": ["siderolabs/talos"],
+      "matchUpdateTypes": ["minor", "major"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}
