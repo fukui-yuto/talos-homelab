@@ -2,6 +2,11 @@
 # 拡張の版は書かない（Image Factory が Talos の版に合うものを選ぶ）。
 # スキーマ ID は中身から決まるので、同じ内容なら同じ ID になる。ID は talos/README.md に記録する。
 customization:
+  # Crucial P2（CT1000P2SSD8, Phison 系）で WRITE_ZEROES がタイムアウト→中断され、
+  # XFS（/var）のメタデータが壊れた。待ち時間を延ばし、省電力の深い状態を切る。詳細は docs/hardware.md。
+  extraKernelArgs:
+    - nvme_core.io_timeout=300
+    - nvme_core.default_ps_max_latency_us=0
   systemExtensions:
     officialExtensions:
       - siderolabs/amd-ucode         # Ryzen 5 3550H のマイクロコード

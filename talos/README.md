@@ -33,15 +33,15 @@ winget install --id FiloSottile.age --version 1.3.2 -e
 
 | 項目 | 版 |
 |---|---|
-| Talos | 1.14.6（予定。インストール時に確定） |
+| Talos | 1.14.6（2026-11-30 にインストール） |
 | Kubernetes | 1.37.1（talosctl 1.14.6 の既定） |
 
 ## Image Factory
 
 - スキーマ: `schematic.yaml`（拡張: `siderolabs/amd-ucode`、`siderolabs/realtek-firmware`）
-- スキーマ ID: `806aea9f1e36329539432941306303f3e1ccb881975d1d095797bc082e1051c3`
-- ISO: https://factory.talos.dev/image/806aea9f1e36329539432941306303f3e1ccb881975d1d095797bc082e1051c3/v1.14.6/metal-amd64.iso
-- インストーラー: `factory.talos.dev/metal-installer/806aea9f1e36329539432941306303f3e1ccb881975d1d095797bc082e1051c3:v1.14.6`
+- スキーマ ID: `f5e3fda117b518ffc3b0d59f4c3397744019620b524d40bb86fdbaeef738fca5`
+- ISO: https://factory.talos.dev/image/f5e3fda117b518ffc3b0d59f4c3397744019620b524d40bb86fdbaeef738fca5/v1.14.6/metal-amd64.iso
+- インストーラー: `factory.talos.dev/metal-installer/f5e3fda117b518ffc3b0d59f4c3397744019620b524d40bb86fdbaeef738fca5:v1.14.6`
 
 Secure Boot は BIOS で無効にし、通常の ISO を使う（鍵の登録が要らず、作り直しが楽なため）。
 
@@ -60,4 +60,32 @@ curl.exe -X POST --data-binary "@talos/schematic.yaml" https://factory.talos.dev
 ```powershell
 sops -e -i talos\secrets.sops.yaml   # 暗号化（ファイル名でルールが決まる）
 sops -d talos\secrets.sops.yaml      # 復号して表示
+```
+
+## 設定の生成と適用
+
+生成物（`controlplane.yaml`・`talosconfig`・`kubeconfig`）はリポジトリの外、`%USERPROFILE%\.talos-homelab\` に置く。
+
+```powershell
+.\scripts\gen-config.ps1                       # secrets.sops.yaml を一時的に復号して生成し、validate まで行う
+$env:TALOSCONFIG = "$HOME\.talos-homelab\talosconfig"
+
+# 初回（メンテナンスモードのノードへ）
+talosctl apply-config --insecure -n 192.168.210.13 -e 192.168.210.13 --file $HOME\.talos-homelab\controlplane.yaml
+talosctl bootstrap -n 192.168.210.13           # クラスタで1回だけ
+talosctl kubeconfig $HOME\.talos-homelab\kubeconfig -n 192.168.210.13
+
+# 2回目以降（パッチを変えたとき）
+talosctl apply-config -n 192.168.210.13 --file $HOME\.talos-homelab\controlplane.yaml
+```
+
+パッチは Talos 1.14 の新しい形式（`kind:` 付きのドキュメント）で書く。`.cluster.network` や `.machine.install` などの古い書き方は、1.14 で非推奨になった。
+
+## 電源と状態（scripts/node.ps1）
+
+```powershell
+.\scripts\node.ps1 status   # 応答・版・サービス
+.\scripts\node.ps1 start    # Wake-on-LAN（BIOS 側の WoL も有効にしておく）
+.\scripts\node.ps1 stop     # talosctl shutdown
+.\scripts\node.ps1 reboot
 ```

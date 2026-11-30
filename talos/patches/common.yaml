@@ -1,0 +1,20 @@
+# クラスタ共通（Talos 1.14 の新しい形式）。--config-patch-control-plane で渡す。
+# クラスタ名とエンドポイントは gen config の引数で決まる（KubeClusterConfig）。
+# KubePrism は 1.14 で既定有効（127.0.0.1:7445）。Cilium は k8sServiceHost=localhost / k8sServicePort=7445 で使う。
+
+# CNI は入れない（Cilium を後から helm で入れる）
+apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig
+$patch: delete
+---
+# kube-proxy を無効にする（Cilium が置き換える）
+apiVersion: v1alpha1
+kind: KubeProxyConfig
+enabled: false
+---
+# シングルノードなので、コントロールプレーンにも Pod を載せる（taint を消す）
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+taints:
+  node-role.kubernetes.io/control-plane:
+    $patch: delete

@@ -1,0 +1,29 @@
+# インストール先と容量の割り方（SSD 1枚: Crucial P2 1TB）。
+# VolumeConfig の maxSize は初回の作成時にしか効かない。変えるときは作り直す。
+
+apiVersion: v1alpha1
+kind: UnattendedInstallConfig
+installer:
+  image: factory.talos.dev/metal-installer/f5e3fda117b518ffc3b0d59f4c3397744019620b524d40bb86fdbaeef738fca5:v1.14.6
+provisioning:
+  diskSelector:
+    match: disk.dev_path == "/dev/nvme0n1"
+---
+# EPHEMERAL（/var: イメージ・ログ・etcd）は 200GiB まで
+apiVersion: v1alpha1
+kind: VolumeConfig
+name: EPHEMERAL
+provisioning:
+  maxSize: 200GiB
+---
+# 残り全部を local-path-provisioner 用に（/var/mnt/local-path にマウントされる）
+apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: local-path
+provisioning:
+  diskSelector:
+    match: disk.dev_path == "/dev/nvme0n1"
+  minSize: 10GiB
+  grow: true
+filesystem:
+  type: xfs
