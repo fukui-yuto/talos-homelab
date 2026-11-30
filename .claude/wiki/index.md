@@ -15,3 +15,27 @@ WikiSkillループ: raw/（生ログ）→ patterns/（パターン）→ ../ski
 | [flux-remote-resource-hang](patterns/flux-remote-resource-hang.md) | 失敗 | Flux の段が Reconciliation in progress のまま全部止まる | kustomization が GitHub の外部マニフェストを毎回取りに行き、取得が固まる | controller を再起動し、外部マニフェストは vendor/ に取り込む |
 | [helmrelease-valuesfrom-watch](patterns/helmrelease-valuesfrom-watch.md) | 失敗 | values の ConfigMap を変えても Helm が upgrade しない | helm-controller は参照先の変更を監視しない（interval 待ち） | ConfigMap に `reconcile.fluxcd.io/watch: Enabled` |
 | [headlamp-plugin-pinned](patterns/headlamp-plugin-pinned.md) | 手順 | Headlamp のプラグインを固定した版で入れたい | 公式イメージは遅れ、プラグインマネージャーは latest | init コンテナで tarball を SHA256 照合して展開 |
+| [loki-vs-victorialogs](patterns/loki-vs-victorialogs.md) | 判断 | ログ基盤を Loki と VictoriaLogs のどちらにするか | 同じログで実測。VictoriaLogs が速く小さいが差は数十〜200ms | Grafana にそのまま繋がり、ログ→トレースが標準の Loki を採用 |
+| [vap-vs-kyverno](patterns/vap-vs-kyverno.md) | 設計 | ポリシーを VAP/MAP と Kyverno のどちらで書くか。Kyverno 1.20 で ClusterPolicy が作れない | 1.20 は旧形式の kyverno.io/v1 を拒否する | 単純な検証・変更は VAP/MAP、生成・署名は Kyverno の新形式（GeneratingPolicy など） |
+| [gateway-listenerset-experiment](patterns/gateway-listenerset-experiment.md) | 手順 | ListenerSet が Accepted=False（NotAllowed）。実験で変えた Gateway を戻したい | Gateway の allowedListeners が無い。Flux は Git に無いフィールドを消さない | allowedListeners を足し、実験後は json patch で明示的に消す |
+| [talos-user-namespaces-sysctl](patterns/talos-user-namespaces-sysctl.md) | 失敗 | hostUsers: false の Pod が「no space left on device」で作れない | Talos の既定 sysctl user.max_user_namespaces=0 | SysctlConfig のパッチを足し、再起動なしで適用 |
+| [ollama-cpu-e2](patterns/ollama-cpu-e2.md) | 性能 | CPU だけの E2 で Ollama を何に使えるか、メモリはいくつか | 3〜4B のモデルは6〜10トークン/秒 | 手で対話する用途なら可。メモリ上限は 6GiB |
+| [kagent-small-model](patterns/kagent-small-model.md) | 失敗 | kagent に調査を頼むと1質問に4〜8分かかり答えも浅い | CPU の 4B モデルはエージェントのプロンプトとツール呼び出しに耐えない | 実測して外した（kagent・内蔵 PostgreSQL・MCP を削除） |
+
+## 生ログ（raw/）
+
+| 日付 | ファイル | 内容 |
+|---|---|---|
+| 2026-11-29 | [tooling](raw/2026-11-29-tooling.md) | ツール導入・age 鍵 |
+| 2026-11-30 | [kexec-install](raw/2026-11-30-kexec-install.md) | kexec で USB なしにメンテナンスモード |
+| 2026-11-30 | [install-nvme](raw/2026-11-30-install-nvme.md) | インストールと NVMe の不具合 |
+| 2026-11-30 | [monitoring-sample](raw/2026-11-30-monitoring-sample.md) | 監視とサンプルアプリ |
+| 2026-11-30 | [secret-guard](raw/2026-11-30-secret-guard.md) | 秘密の流出防止の仕組み |
+| 2026-12-01 | [m2](raw/2026-12-01-m2.md) | ポートフォリオの仕上げと M2（vendor 化） |
+| 2026-12-01 | [ui-hardening](raw/2026-12-01-ui-hardening.md) | Headlamp・状態要約・ダッシュボード・既定拒否・資源と優先度 |
+| 2026-12-01 | [ops](raw/2026-12-01-ops.md) | M2: Renovate・通知・LAN 向け DNS |
+| 2026-12-01 | [observability](raw/2026-12-01-observability.md) | M3: Loki・Alloy・Tempo・OBI、比較の測定 |
+| 2026-12-01 | [security](raw/2026-12-01-security.md) | M4: VAP/MAP・Kyverno・Trivy・Tetragon |
+| 2026-12-01 | [data](raw/2026-12-01-data.md) | M5: PC 上の S3・CloudNativePG・Velero |
+| 2026-12-01 | [lab](raw/2026-12-01-lab.md) | M7: 新機能の実験6件と M6 Tailscale の準備 |
+| 2026-12-01 | [ai](raw/2026-12-01-ai.md) | M8: MCP・Ollama・kagent |

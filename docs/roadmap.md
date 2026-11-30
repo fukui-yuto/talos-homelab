@@ -2,6 +2,7 @@
 
 > 到達目標は [architecture.md](architecture.md)（最終構成の仕様）。この文書は「何を・なぜ・どの順で・どこまでやれば完了か」を決める。
 > 作業が終わったらチェックを付け、日付と気づきを書く。学びと失敗は Wiki（[.claude/wiki/](../.claude/wiki/index.md)）にも残す。
+> **進み具合（2026-12-01）**: M1〜M5-2・M7・M8 は完了。M5-3（データ込みの作り直し）は実施中、M6 は準備のみ（ユーザーの操作待ち）、M2-1 は Dashboard の確認待ち。試して外したもの（M8-2 kagent）や未実施のもの（M7 の Flux Operator、ExternalAuth）も、各項目に正直に書いた。
 > 版や動向は 2026-11-30 時点の調べ（下の「出典」）。導入するときは公式ドキュメント（context7）で確かめ直す。
 
 ## 1. 2026年後半の動向と、このラボで取り入れる理由
@@ -70,7 +71,7 @@ M6〜M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあ�
   - 手順: `scripts/etcd-backup.ps1` を作る（スナップショットを `%USERPROFILE%\.talos-homelab\backup\` に日付付きで保存、14日より古いものを消す）→ [runbook 4.2](runbook.md#42-etcd-から復元する-2026-11-30) の復元を実際に通す。
   - 完了: スナップショットができ、復元したクラスタで `kubectl get pods -A` が元どおり。runbook の 4章を ✅ にする。
 - [x] **手順11 仕上げと作り直し訓練**（2026-11-30: reset から全部 Ready まで約20分、[runbook 5](runbook.md#5-作り直すゼロから同じ状態へ-2026-11-30約20分)。素の reset はブート領域まで消すので STATE・EPHEMERAL・u-local-path だけを消す、IP が DHCP に変わる、kubelet の CSR を手で承認、が詰まった所）
-  - 手順: `talosctl reset` → [runbook 5](runbook.md#5-作り直すゼロから同じ状態へ-) の手順で作り直す。詰まった所を runbook と Wiki に書く。README のチェックリストを更新。
+  - 手順: `talosctl reset` → [runbook 5](runbook.md#5-作り直すゼロから同じ状態へ-2026-11-30約20分) の手順で作り直す。詰まった所を runbook と Wiki に書く。README のチェックリストを更新。
   - 完了: [design.md の検証](design.md#検証方法最後に通しで確かめる)が全部通る。作り直しにかかった時間を runbook に書く。
 
 ### M2 運用の自動化
@@ -79,106 +80,84 @@ M6〜M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあ�
   - ねらい: Deploy Key と PAT の関係を理解する（Flux の文書には「PAT が消えると Deploy Key も止まる」とある）。
   - 手順: GitHub の PAT の一覧で bootstrap に使った PAT が残っているか確かめる → 失効済みなら `flux get sources git -A` が Ready か見る。止まるなら自前の鍵を Deploy Key に登録し `flux bootstrap git --private-key-file` に切り替える（または GitHub App）。
   - 完了: PAT を失効させた状態で、push から数分で反映される。結果を runbook 5.1 に書く。
-- [ ] **M2-1 Renovate**（2026-12-01: `renovate.json` を作り、validator で検証済み。残りは GitHub App のインストールと、Dependency Dashboard の確認。外部マニフェストは `scripts/vendor-remote.sh` で vendor/ に取り込む方式に変えた（GitHub から毎回取ると、取得が止まったときに Flux ごと固まったため）。Renovate はスクリプトの版の行を書き換え、CI が取り込み忘れを落とす）
+- [ ] **M2-1 Renovate**（2026-12-01 設定まで完了、**Dependency Dashboard の確認待ち**）
+  - 結果: GitHub App ではなく **GitHub Actions で自前実行**する方式にした（`.github/workflows/renovate.yml`、毎週月曜 6:00 JST と手動）。`renovate.json` は validator で検証済み。リポジトリ設定で「Actions が PR を作成・承認できる」を有効にした。外部マニフェストは `scripts/vendor-remote.sh` で `vendor/` に取り込む方式に変えた（GitHub から毎回取ると、取得が止まったときに Flux ごと固まったため。Renovate はスクリプトの版の行を書き換え、CI が取り込み忘れを落とす）。
+  - 残り: 実行中に main が動くと Renovate が中断する（`repository-changed`）ので、push が落ち着いてから手動で再実行し、Dependency Dashboard と PR を確かめる。`GITHUB_TOKEN` で作った PR では他の workflow が自動で走らない点も確認が要る（[runbook 10.3](runbook.md#103-renovate)）。
+  - 記録: [Wiki ops](../.claude/wiki/raw/2026-12-01-ops.md)
   - ねらい: 依存の版を宣言的に追う仕組み。リリースノートを読んで判断する習慣。
-  - 手順: GitHub App の Renovate をこのリポジトリだけに入れる → `renovate.json` に、Flux の manager の対象（`kubernetes/**/*.yaml`）、`minimumReleaseAge: "7 days"`、Talos のインストーラーと talosctl を追う正規表現の manager、Gateway API の CRD の URL を追う設定 → まず Dependency Dashboard の Issue で一覧が正しいか見る。
-  - 完了: Dependency Dashboard に Cilium・cert-manager・kube-prometheus-stack・Talos が並ぶ。PR を1つマージして Flux が反映する。
-- [ ] **M2-2 通知**
-  - 通知先: **Discord**（2026-11-30 決定）。通知用のチャンネルと Webhook を作っておく。
-  - 手順: Flux の Provider（v1、type は discord）と Alert で `error` を通知 → Alertmanager の通知先も同じ Discord に → Webhook の URL は SOPS。
-  - 完了: わざと壊したマニフェストを push すると数分で通知が届き、直すと解決の通知が届く。
+  - 完了の条件: Dependency Dashboard に Cilium・cert-manager・kube-prometheus-stack・Talos が並ぶ。PR を1つマージして Flux が反映する。
+- [x] **M2-2 通知**（2026-12-01 完了。受け口まで）
+  - 結果: Flux の Provider/Alert（v1）と Alertmanager の receiver（sink / discord / null）を入れ、テスト用の受け口 `notifications/webhook-sink` に流して届くことを確かめた。**Discord の Webhook に切り替えるのはユーザーの操作**（`scripts/set-discord-webhook.ps1`、[runbook 10.2](runbook.md#102-通知を-discord-に切り替える)）。
+  - 記録: [Wiki ops](../.claude/wiki/raw/2026-12-01-ops.md)
+  - 通知先: **Discord**（2026-11-30 決定）。Webhook の URL は SOPS。
+  - 完了の条件: わざと壊したマニフェストを push すると数分で通知が届き、直すと解決の通知が届く。
 - [x] **M2-3 基本のアラート**（2026-12-01: `kubernetes/monitoring/configs/`。平常時に鳴っているのは Watchdog だけ（シングルノードで鳴り続けるものは無かった）。ディスク（/var・local-path の空き 15%/5%）と証明書（cert-manager の ServiceMonitor、Ready でない・残り14日・metrics が取れない）を足した。閾値 0.999 の一時ルールで、発火して Alertmanager に届くことを確かめた。Flux の失敗は M2-2 の通知で扱う）
   - 手順: kube-prometheus-stack の既定ルールのうち、シングルノードで鳴り続けるもの（etcd のメンバー数、コントロールプレーンの冗長など）を止める → 足すもの: ディスクの残り（local-path・EPHEMERAL）、証明書の期限（cert-manager）、Flux の失敗、NVMe のエラー（ノードのログから、M3 以降）。
-  - 完了: 平常時に鳴っているアラートが 0。ディスクの閾値を一時的に下げて鳴ることを確かめる。
+  - 完了の条件: 平常時に鳴っているアラートが 0。ディスクの閾値を一時的に下げて鳴ることを確かめる。
 - [x] **M2-4 etcd の定期バックアップ**（2026-12-01: `scripts/register-backup-task.ps1` で毎日 21:00 に登録（管理者は不要、PC が止まっていたら次に起きたときに動く）。手で1回動かし、結果 0 とファイルを確かめた。イベントログにはソースの登録（管理者）が要るので、`backup\backup.log` の ERROR の行と、タスクの「前回の実行結果」で失敗が分かるようにした。「3日続けて増える」は 2026-12-04 に確かめる）
   - 手順: 手順10 のスクリプトを Windows のタスクスケジューラに登録（毎日、PC が起きている時間）。失敗したらイベントログに残す。
-  - 完了: 3日続けてファイルが増え、古いものが消えている。
-- [ ] **M2-5 名前解決をルーターへ**
-  - 手順: ルーターが「ローカル DNS の登録」に対応しているか確かめる → できれば `*.home.arpa → 192.168.210.240` を登録し、hosts の行を消す。できなければ hosts のまま（理由を architecture.md に書く）。
-  - 完了: スマホ（家の Wi-Fi）からも `https://grafana.home.arpa` が開ける（CA は別途入れる）。
+  - 完了の条件: 3日続けてファイルが増え、古いものが消えている。
+- [x] **M2-5 名前解決を LAN 向け DNS で**（2026-12-01 完了。ルーターは触れないので、クラスタ内に CoreDNS（v1.14.7）を立て、`*.home.arpa → 192.168.210.240` を返す。LB の IP は `192.168.210.241`。ファイルケイパビリティで公式イメージが落ちたため `NET_BIND_SERVICE` を足した。[runbook 10.1](runbook.md#101-lan-向け-dns)）
+  - 完了の条件: スマホ（家の Wi-Fi）からも `https://grafana.home.arpa` が開ける（CA は別途入れる）。PC やスマホの DNS を `192.168.210.241` に向けると、hosts の行が要らなくなる。
 
 ### M3 観測
 
-- [ ] **M3-1 Alloy とログ基盤**
+- [x] **M3-1 Alloy とログ基盤**（2026-12-01 完了）
+  - 結果: Loki 3.7.10（コミュニティ版チャート 21.2.3、単一バイナリ、20Gi・保持7日）と Alloy（Pod のログは Kubernetes API 経由なので restricted のまま動く）。Talos のログは `talos/patches/logging.yaml` で固定 ClusterIP `10.96.0.100`（:5170 / :5171）へ送り、kernel は `KmsgLogConfig`。Grafana の Explore で namespace を選んで Pod のログと Talos の `kernel` のログが見える。
+  - 記録: [Wiki observability](../.claude/wiki/raw/2026-12-01-observability.md)
   - ねらい: ログの集め方（DaemonSet でノードのログを読む）と、ラベル設計（カーディナリティ）。
-  - 手順: Loki（単一バイナリ、保存は local-path、保持期間と容量の上限を決める）→ Alloy（Pod のログと Talos のログ）→ Grafana のデータソース。
-  - 完了: Grafana の Explore で、namespace を選んで Pod のログが出る。Talos の `kernel` のログも見える。
-- [ ] **M3-2 VictoriaLogs との比較**（期限: 2週間）
-  - 手順: 同じログを VictoriaLogs にも送る → 検索の速さ・メモリ・ディスク・書き味を表にする → 片方を消す。
-  - 完了: 比較表を Wiki に残し、architecture.md の決定事項を更新。
-- [ ] **M3-3 トレース（OBI ＋ Tempo）**
-  - ねらい: 分散トレースの基本（スパン・トレース ID）と、eBPF でコードを変えずに計装する仕組み。
-  - 手順: Tempo（単一バイナリ）→ OBI を DaemonSet で入れ、サンプルアプリを対象に → Alloy 経由で Tempo へ。
-  - 完了: サンプルアプリへのリクエストのトレースが Grafana で見え、ログからトレースへ飛べる。
-- [ ] **M3-4 ダッシュボードを Git で管理**
-  - 手順: Cilium/Hubble・Flux・cert-manager のメトリクスを有効化 → 定番ダッシュボードを ConfigMap で置く。Hubble UI を Gateway で公開するか決める。
-  - 完了: Grafana を消して作り直しても、ダッシュボードが戻る。
+- [x] **M3-2 VictoriaLogs との比較**（2026-12-01 完了。**Loki を採用**し VictoriaLogs は削除）
+  - 結果: 同じ約12.8万行で実測。検索・ディスク・設定の簡単さは VictoriaLogs が勝つが、差は数十〜200ms。Grafana にプラグイン無しで繋がり、ログ→トレース（derivedFields）が標準で書ける Loki を選んだ。[Wiki: loki-vs-victorialogs](../.claude/wiki/patterns/loki-vs-victorialogs.md)
+- [x] **M3-3 トレース（OBI ＋ Tempo）**（2026-12-01 完了。対象は busybox ではなく **Gatus**）
+  - 結果: Tempo（チャート 3.2.1）と OBI（v1.0.0、チャート 0.16.4）。サンプルアプリの busybox httpd は、リクエストごとに fork する作りで OBI がスパンを出せなかった。常駐の HTTP サーバー＋ PostgreSQL の Gatus を対象にして、`GET /health` と `SELECT`/`INSERT`（gatus-db）のトレースが Tempo と Grafana に出ることを確かめた。観測の limits 合計は約1.9GiB。
+  - 記録: [Wiki observability](../.claude/wiki/raw/2026-12-01-observability.md)
+- [x] **M3-4 ダッシュボードを Git で管理**（2026-12-01 完了）
+  - 結果: Flux・Cilium・Hubble・cert-manager・ホームラボ概要を ConfigMap で配る。Flux の状態は kube-state-metrics の customResourceState で出す。values の ConfigMap には `reconcile.fluxcd.io/watch: Enabled` が要る（無いと反映が interval 待ち）。[Wiki: helmrelease-valuesfrom-watch](../.claude/wiki/patterns/helmrelease-valuesfrom-watch.md)
 
 ### M4 セキュリティとポリシー
 
-- [ ] **M4-1 Pod Security の段階を揃える**
-  - 手順: 全 namespace に `pod-security.kubernetes.io/enforce` を明示（アプリは `restricted`、例外は理由をコメントに）。
-  - 完了: `restricted` の namespace に特権 Pod を apply すると拒否される。
-- [ ] **M4-2 NetworkPolicy（既定拒否）**
-  - ねらい: Cilium のポリシーと Hubble で、通信を見ながら許可を足すやり方。
-  - 手順: アプリの namespace から順に既定拒否 → Hubble で落ちた通信を確かめて許可を足す（DNS、Gateway から、Prometheus から）→ 基盤の namespace は最後。
-  - 完了: サンプルアプリが動き、別の namespace の Pod からサンプルアプリへ直接つなぐと拒否される（Hubble で `DROPPED` が見える）。
-- [ ] **M4-3 VAP / MAP**
-  - 手順: VAP で「`latest` タグ禁止」「resources の requests 必須」、MAP で「既定のラベルを足す」。まず `Audit` で様子を見てから `Deny`。
-  - 完了: 違反するマニフェストが拒否され、理由のメッセージが出る。
-- [ ] **M4-4 Kyverno**
-  - 手順: Kyverno を入れ、VAP では書きにくいもの（namespace を作ると既定拒否の NetworkPolicy を自動で作る、イメージの署名の検証）を書く。VAP と Kyverno の使い分けを Wiki にまとめる。
-  - 完了: 新しい namespace を作ると NetworkPolicy が自動でできる。
-- [ ] **M4-5 Trivy Operator**
-  - 手順: 版はダイジェストで固定して入れる → 脆弱性と設定の報告を Grafana で見る。
-  - 完了: 重大度 Critical の一覧が見え、1件以上を版上げで消せた。
-- [ ] **M4-6 Tetragon（任意）**
-  - 完了: Pod の中でシェルが起動したら記録が残る。
+- [x] **M4-1 Pod Security の段階を揃える**（2026-12-01 完了。全 namespace に `enforce` を明示。アプリは restricted、特権が要るものは privileged と理由のコメント）
+- [x] **M4-2 NetworkPolicy（既定拒否）**（2026-12-01 完了。`headlamp` と `sample` で、別 namespace からの直接の通信が Hubble で `DROPPED`。ほかの namespace は、ラベル `homelab.dev/default-deny=true` で Kyverno が既定拒否を自動生成する方式（M4-4）に寄せた）
+- [x] **M4-3 VAP / MAP**（2026-12-01 完了。VAP `homelab-no-latest-tag`・`homelab-require-requests`、MAP `homelab-default-labels`。ラベル `homelab.dev/policy=enforced` の namespace だけに適用。Warn+Audit で試してから Deny+Audit に上げ、拒否と理由のメッセージを確かめた）
+- [x] **M4-4 Kyverno**（2026-12-01 完了。チャート 3.10.0／Kyverno 1.20.0。**1.20 は旧形式の `ClusterPolicy` の作成を拒否する**ので、新形式 `GeneratingPolicy`・`ImageValidatingPolicy` で書いた。`homelab.dev/default-deny=true` の namespace に既定拒否が自動でできる。署名検証は Audit で pass）。使い分けは [Wiki: vap-vs-kyverno](../.claude/wiki/patterns/vap-vs-kyverno.md)
+- [x] **M4-5 Trivy Operator**（2026-12-01 完了。チャート 0.38.1、Grafana のダッシュボード付き）
+  - 結果: 最初の Critical は2件（Gatus の DB `postgresql:18.7-system-trixie` の libxml2 と、kagent の `postgres:18.6-alpine3.23`）。**kagent を外したことで1件が解消**した（版上げでの解消は試したが修正版が無かったものがある）。**残り1件（libxml2）は修正版が出ていないため未解消**。
+- [x] **M4-6 Tetragon**（2026-12-01 完了。チャート 1.8.0。コンテナ内で起動したシェルの記録が残る。**`kubectl exec` で入ったシェルは kprobe の TracingPolicy には出ず**、`process_exec` のイベントで見える。メモリ上限は 256Mi で OOMKilled → 384Mi）
+  - 記録: [Wiki security](../.claude/wiki/raw/2026-12-01-security.md)
 
 ### M5 データとバックアップ
 
-- [ ] **M5-0 バックアップ先を決めて用意する**
-  - 置き場: **この Windows PC 上の S3 互換サーバー**（2026-11-30 決定）。ソフトは Garage などを比べて決める（Windows で動くか、常駐のさせ方、保守の状況）。PC が寝ている間はバックアップが取れないので、スケジュールは PC が起きている時間に合わせる。
-  - 完了: E2 の Pod から S3 の API でファイルを置いて読める（Windows のファイアウォールの許可を含む）。鍵は SOPS でリポジトリへ。
-- [ ] **M5-1 CloudNativePG**
-  - ねらい: オペレーターが DB の作成・フェイルオーバー・バックアップを肩代わりする仕組み。
-  - 手順: オペレーター → `Cluster`（インスタンス1つ）→ バックアップ（Barman Cloud のプラグイン）→ DB を使うアプリを1つ（候補は M5 開始時に決める）。
-  - 完了: 定期バックアップが S3 にでき、別名のクラスタとして時点を指定して復元できる。
-- [ ] **M5-2 Velero**
-  - 手順: Velero（Kopia でファイル単位）→ サンプルアプリの namespace を毎日バックアップ。
-  - 完了: namespace を消して、Velero から戻すとメモが残っている。
-- [ ] **M5-3 作り直し訓練（データ込み）**
-  - 完了: `talosctl reset` から作り直し、Velero と CNPG から戻してアプリのデータが揃う。かかった時間を runbook に書く。
+- [x] **M5-0 バックアップ先**（2026-12-01 完了。この PC 上の **`rclone serve s3`**（v1.76.0）。管理者なしでは新しい exe の待ち受けが Windows のファイアウォールを通せないので、127.0.0.1 で待ち受け、既存の許可がある python の TCP 中継（`scripts/tcp-relay.py`、0.0.0.0:39000）で受ける。ログオン時に起動するタスク `talos-homelab-s3`。[runbook 9.1](runbook.md#91-バックアップ先の-s3この-windows-pc)）
+- [x] **M5-1 CloudNativePG**（2026-12-01 完了。CNPG 1.30.2 ＋ Barman Cloud プラグイン v0.16.0。DB は Gatus v5.38.0 の `gatus-db`。毎日 20:00 にバックアップ。**時点指定の復元（PITR）の訓練に成功**。[runbook 9.2](runbook.md#92-cloudnativepg-の時点指定の復元)）
+- [x] **M5-2 Velero**（2026-12-01 完了。Velero 1.18.2 ＋ Kopia。`sample-daily` を毎日 20:30、保持7日。namespace を消して戻すとデータの sha が一致。**local-path の PV は hostPath 型で Velero が黙って飛ばす**ので、StorageClass を `defaultVolumeType: local` にした。メモリ上限は 192Mi で OOMKilled → 384Mi。[runbook 9.3](runbook.md#93-velero-の復元)）
+  - 記録: [Wiki data](../.claude/wiki/raw/2026-12-01-data.md)
+- [ ] **M5-3 作り直し訓練（データ込み）**（**実施中**。結果は親が runbook 5 と合わせて書く）
+  - 完了の条件: `talosctl reset` から作り直し、Velero と CNPG から戻してアプリのデータが揃う。かかった時間を runbook に書く。
 
 ### M6 家の外から
 
-- [ ] **M6-1 Tailscale Operator**
+- [ ] **M6-1 Tailscale Operator**（**準備のみ。ユーザーの OAuth クライアントの作成待ち**）
+  - 結果: Operator のチャート 1.104.7 のマニフェストを `kubernetes/optional/tailscale/`（Flux の外）に置き、kustomize build と helm template は通した。手順と ACL の例は [tailscale.md](tailscale.md)。実機には入れていない。
   - ねらい: ポートを開けずに入る仕組み（WireGuard、ACL）と、API サーバーのプロキシ。
-  - 手順: Tailscale の OAuth クライアント（SOPS）→ Operator → Grafana とサンプルアプリを Tailscale の Ingress で出す → kubectl を API サーバーのプロキシ経由に。ACL は自分の端末だけ。
-  - 完了: スマホのテザリング（家の外）から Grafana が開け、kubectl が通る。ルーターのポート開放は 0。
+  - 完了の条件: スマホのテザリング（家の外）から Grafana が開け、kubectl が通る。ルーターのポート開放は 0。
 
-### M7 新機能の実験（`kubernetes/apps/lab/`、終わったら消す）
+### M7 新機能の実験（`kubernetes/apps/lab/`、Flux の対象外。実験物はクラスタから消した）
 
-各実験は「動かす → 何が起きたかを Wiki に書く → 消す」。1回 1〜2 時間。
+各実験は「動かす → 何が起きたかを Wiki に書く → 消す」。結果の表は [README](../README.md#kubernetes-137-の新機能の実験m7)、詳細は [Wiki lab](../.claude/wiki/raw/2026-12-01-lab.md)。
 
-- [ ] in-place の Pod のリソース変更（1.35 GA）: Pod を作り直さずに CPU・メモリを変え、`resizePolicy` の違いを見る。
-- [ ] user namespaces（1.36 GA）: `hostUsers: false` の Pod を動かす。Talos 側の対応（必要な設定）を先に確かめる。
-- [ ] HPA の 0 台への縮小（1.37 Beta）: 機能ゲートの要否を確かめて試す。
-- [ ] Gateway API 1.6: ListenerSets で namespace ごとにリスナーを足す、TCPRoute、ExternalAuth（Cilium 1.20）。
-- [ ] Flux の OCI: HelmRelease で OCIRepository をその場で宣言する書き方に、OCI で配られているチャートを1つ移す。
-- [ ] Flux Operator と ResourceSet（任意）: 今の bootstrap 方式との違いを理解する。
-- [ ] DRA（任意）: GPU が無いので、例示用のドライバーで仕組みだけ見る。
+- [x] in-place の Pod のリソース変更（1.35 GA）（2026-12-01: CPU は再起動なしで cgroup が変わる。メモリは `RestartContainer` で再起動。ノードを超える要求は admission で即拒否）
+- [x] user namespaces（1.36 GA）（2026-12-01: Talos の sysctl `user.max_user_namespaces=0` が原因で「no space left on device」。`talos/patches/user-namespaces.yaml` で再起動なしに解決。[Wiki](../.claude/wiki/patterns/talos-user-namespaces-sysctl.md)）
+- [x] HPA の 0 台への縮小（1.37 Beta）（2026-12-01: 既定で有効。CPU だけだと拒否される。External メトリクスとアダプターが要る。0 台になるところまでは未実施）
+- [x] Gateway API 1.6（2026-12-01: ListenerSet と TCPRoute が Cilium 1.20.5 で動いた。ListenerSet は Gateway の `allowedListeners` が先に要る。[Wiki](../.claude/wiki/patterns/gateway-listenerset-experiment.md)。ExternalAuth は未実施）
+- [x] Flux の OCI（2026-12-01: `OCIRepository` ＋ `chartRef` で約45秒で動いた。本番のチャートの OCI への移行は未実施。候補は cert-manager と kube-prometheus-stack）
+- [ ] Flux Operator と ResourceSet（任意）: **未実施**。今の bootstrap 方式との違いの理解は先送り。
+- [x] DRA（任意）（2026-12-01: `dra-example-driver` 0.5.0 の偽の GPU を ResourceClaim で割り当てて Pod から見えた。後始末で ResourceSlice を手で消す必要があった）
 
 ### M8 AI × Kubernetes
 
-- [ ] **M8-1 k8s 用 MCP サーバー（読み取り専用）**
-  - 手順: 読み取り専用の ServiceAccount と kubeconfig を作る（Secret の読み取りは外す）→ Claude Code から MCP サーバーとして使う（このリポジトリの `.mcp.json`。導入前に中身と `uvx mcp-scan@latest` で点検）。
-  - 完了: Claude に「失敗している Pod は？」と聞いて、書き込みなしで答えが返る。書き込みを試すと拒否される。
-- [ ] **M8-2 kagent**
-  - 完了: クラスタ内のエージェントに簡単な調査（イベントの要約）をさせられる。使う LLM の鍵は SOPS。
-- [ ] **M8-3 Ollama（CPU・任意）**
-  - 手順: 3B 前後の小さいモデルを CPU で。メモリの上限を必ず付ける。
-  - 完了: 応答速度とメモリを測って Wiki に残す（実用かどうかの判断材料）。
+- [x] **M8-1 k8s 用 MCP サーバー（読み取り専用）**（2026-12-01 完了。`containers/kubernetes-mcp-server` 0.1.3、`read_only` と Secret 禁止の TOML、ServiceAccount `ai/mcp-readonly`。`scripts/mcp-kubeconfig.ps1` が期限付きトークン（168時間）で kubeconfig を作る。`.mcp.json` に `kubernetes-readonly` を登録。Secret の取得・削除・exec は `Forbidden` で拒否。`mcp-scan` は `snyk-agent-scan` に改名され `SNYK_TOKEN` が要るため未実施で、provenance と postinstall の有無を手で確かめた。[runbook 10.5](runbook.md#105-ai-から読むmcp)）
+- [x] **M8-2 kagent**（2026-12-01 試して**外した**。kagent 0.10.7 ＋ Ollama の 4B モデルでは、1回の質問に 267〜503 秒かかり、Pod の一覧を呼ばずに終わるなど答えが浅く実用にならなかった。kagent・内蔵 PostgreSQL・クラスタ内の MCP サーバーを消した。[Wiki: kagent-small-model](../.claude/wiki/patterns/kagent-small-model.md)）
+- [x] **M8-3 Ollama（CPU・任意）**（2026-12-01 完了。Ollama 0.40.18。qwen3:4b は 6〜8 トークン/秒・Pod のメモリ最大 4.1GiB、llama3.2:3b は 9.5 トークン/秒・3.0GiB。上限 6GiB。手で対話するなら使える。[Wiki: ollama-cpu-e2](../.claude/wiki/patterns/ollama-cpu-e2.md)）
 
 ### 継続して行うこと
 

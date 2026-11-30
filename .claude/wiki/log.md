@@ -16,3 +16,10 @@
 - 2026-11-30: 作り直し訓練（手順11）を実機で通した。約20分。Flux は PAT なしの Deploy Key 方式に変えた（R0 解決）。パターン talos-rebuild-without-usb を追加。M1 完了。
 - 2026-12-01: ポートフォリオ向けの仕上げ（README の図・画面・見どころ、CI の検査）と M2-3・M2-4。Flux が GitHub の取得で固まったので外部マニフェストを vendor/ に取り込んだ。パターン flux-remote-resource-hang を追加。
 - 2026-12-01: Headlamp＋Flux プラグイン、状態要約コマンド（cluster-status）、M3-4 ダッシュボード、M4-2 既定拒否（headlamp・sample）、requests・limits と PriorityClass。パターン helmrelease-valuesfrom-watch・headlamp-plugin-pinned を追加。
+- 2026-12-01: M2 の自動化（Renovate を Actions で、Flux の通知と Alertmanager の受け口、LAN 向け CoreDNS）。CoreDNS はファイルケイパビリティで落ちたので NET_BIND_SERVICE を足した。
+- 2026-12-01: M3 観測。Loki・Alloy・Tempo・OBI を入れ、VictoriaLogs と実測で比べて Loki を採用（パターン loki-vs-victorialogs）。busybox のトレースは取れず Gatus を対象にした。
+- 2026-12-01: M4 セキュリティ。VAP/MAP・Kyverno・Trivy Operator・Tetragon。Kyverno 1.20 は旧形式のポリシーを拒否（パターン vap-vs-kyverno）。
+- 2026-12-01: M5 データ。PC 上の S3（rclone ＋ python の中継）、CloudNativePG の時点復元、Velero。hostPath の PV を Velero が飛ばす件を解決。
+- 2026-12-01: M7 新機能の実験6件（パターン talos-user-namespaces-sysctl・gateway-listenerset-experiment）。M6 Tailscale は準備のみ。
+- 2026-12-01: M8 AI。読み取り専用の MCP サーバー、Ollama の実測（パターン ollama-cpu-e2）、kagent は実用にならず外した（パターン kagent-small-model）。
+- 2026-12-01: 文書を M2〜M8 の実装結果に合わせて更新（README・roadmap・architecture・runbook）。M5-3（データ込みの作り直し）は実施中。

@@ -160,7 +160,7 @@ EPHEMERAL（`/var`）を消してもユーザーボリューム `local-path`（P
 
 ### 4.3 PVC のデータ
 
-今は手段がない（ロードマップの Velero / VolSync で入れる予定。[roadmap.md](roadmap.md)）。大事なデータは置かない。
+Velero（Kopia）が毎日 20:30 に namespace 単位で S3（この PC）へ取り、DB は CloudNativePG が 20:00 に取る。取り方と戻し方は [9 章](#9-データとバックアップm5)。
 
 ## 5. 作り直す（ゼロから同じ状態へ） ✅（2026-11-30、約20分）
 
@@ -215,7 +215,7 @@ GH_TOKEN=$(gh auth token --user fukui-yuto) gh repo deploy-key list -R fukui-yut
 
 ### 6.1 名前解決（hosts） ✅/📝
 
-ルーターの DNS に登録できるまでは、管理者の PowerShell で hosts に足す。サービスを足したら行も足す。
+PC の DNS を LAN 向け DNS（[10.1](#101-lan-向け-dns)）に向けないあいだは、管理者の PowerShell で hosts に足す。サービスを足したら行も足す。
 
 ```powershell
 Add-Content -Path C:\Windows\System32\drivers\etc\hosts -Value "192.168.210.240 grafana.home.arpa sample.home.arpa headlamp.home.arpa"
@@ -306,5 +306,96 @@ Talos ではコントロールプレーンの一部（etcd・scheduler・control
 | `*.home.arpa` が開けない | 6.1 の hosts。`kubectl -n gateway get gateway homelab` が Programmed=True か |
 | hubble-ui が ImagePullBackOff | Pod を消して取り直す（[Cilium の README](../kubernetes/infrastructure/controllers/cilium/README.md)） |
 | 既定拒否を入れた namespace（`headlamp`・`sample`）で画面が開かない・取得に失敗する | `kubectl -n kube-system exec ds/cilium -c cilium-agent -- hubble observe --namespace <ns> --verdict DROPPED --last 50` で落ちた相手とポートを見て、その namespace の `networkpolicy.yaml` に許可を足す。外部の名前（toFQDNs）なら `hubble observe --namespace <ns> --protocol dns` で実際に引いた名前を確かめる |
+| Velero の Backup が取れていない・復元しても空 | [9.3](#93-velero-の復元) の `podvolumebackups` が0件なら hostPath の PV を飛ばしている。PC の S3（9.1）が起きているかも見る |
+| Kyverno にポリシーを入れると拒否される | 旧形式の `kyverno.io/v1` ClusterPolicy は 1.20 で作れない（[10.4](#104-ポリシーのラベル)） |
+| MCP が認証エラー | トークンが7日で切れた。`pwsh scripts/mcp-kubeconfig.ps1`（[10.5](#105-ai-から読むmcp)） |
+| `hostUsers: false` の Pod が ContainerCreating のまま | Talos の sysctl（[10.6](#106-talos-のパッチ)） |
 | Pod が OOMKilled・Evicted・Pending | OOMKilled は `kubectl -n <ns> describe pod <名前>` の Last State と `kubectl top pods -n <ns> --containers` を比べ、Grafana で `max_over_time(container_memory_working_set_bytes{pod="<名前>"}[7d])` を見て limits を上げる。Evicted・Pending は `kubectl describe node talos-e2` の Allocated resources（requests の合計）と Events。優先度は `kubectl get pc`（基盤 homelab-infra > アプリ homelab-apps。値の根拠は各 values のコメント） |
 | ポリシーが効いているか | `kubectl get cnp -A`（VALID が True か）、`kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg endpoint list` の POLICY (ingress/egress) ENFORCEMENT が Enabled か |
+
+## 9. データとバックアップ（M5）
+
+### 9.1 バックアップ先の S3（この Windows PC）
+- 仕組み: rclone v1.76.0 の `rclone serve s3` を 127.0.0.1:39001 だけで待ち受けさせ、外からは python の TCP 中継（`scripts/tcp-relay.py`、0.0.0.0:39000）が受けて渡す。新しい exe を 0.0.0.0 で待ち受けさせると Windows の許可画面が出て、管理者なしでは通せないため（python には既存の許可規則がある）。選定の理由は [Wiki](../.claude/wiki/raw/2026-12-01-data.md)（Garage は Windows の公式バイナリが無く、MinIO のコミュニティ版は 2025-10 でリリースが止まっている）。
+- バケット: `cnpg-backups`、`velero`。データは `%USERPROFILE%\.talos-homelab\s3\`、鍵は `%USERPROFILE%\.talos-homelab\s3.env`（どちらもリポジトリの外）。
+- 初回: `.\scripts\setup-s3-server.ps1` → `.\scripts\register-s3-task.ps1`（ログオン時に起動するタスク `talos-homelab-s3`）。
+- 起動 / 停止: `Start-ScheduledTask talos-homelab-s3` / `Stop-ScheduledTask talos-homelab-s3`（rclone と中継が両方止まる）。削除は `Unregister-ScheduledTask talos-homelab-s3 -Confirm:$false`。
+- ログ: `~\.talos-homelab\s3-server.log`。
+- 動作確認: Pod から `curl http://192.168.210.81:39000/` が 403 を返せば生きている。Gatus でも「バックアップ先の S3（PC）」として監視している。
+- 鍵を作り直したら、SOPS の Secret 2 つ（`kubernetes/data/controllers/velero/s3-credentials.sops.yaml`、`kubernetes/data/configs/gatus/s3-credentials.sops.yaml`）も作り直す。
+- PC が寝ている間は、WAL は DB の側に溜まる。毎日のバックアップは PC が起きている 20:00（CNPG）/ 20:30（Velero）JST が前提。作り直し訓練の前に、S3 のタスクが動いているか確かめる。
+
+### 9.2 CloudNativePG の時点指定の復元
+1. `gatus` namespace に新しい名前の Cluster を作る（ObjectStore は `gatus-store`、serverName は元の Cluster 名 `gatus-db`）。
+
+```yaml
+bootstrap:
+  recovery:
+    source: origin
+    recoveryTarget:
+      targetTime: "2026-11-30T15:49:09Z"   # 必ずタイムゾーン付き
+externalClusters:
+  - name: origin
+    plugin:
+      name: barman-cloud.cloudnative-pg.io
+      parameters:
+        barmanObjectName: gatus-store
+        serverName: gatus-db
+```
+
+2. 起動したら `kubectl -n gatus exec <名前>-1 -c postgres -- psql -U postgres -d gatus -c '...'` で中身を確かめる。
+3. 確かめ終わったら復元用の Cluster を消す。
+
+### 9.3 Velero の復元
+- namespace 単位で取る Backup には `defaultVolumesToFsBackup: true` が必須。
+- 取れたかは `kubectl -n velero get podvolumebackups.velero.io` が1件以上あるかで見る（0件なら hostPath の PV を飛ばしている。StorageClass local-path は `defaultVolumeType: local` にしてある）。
+- namespace を消して戻す前に `flux suspend ks apps`、終わったら `flux resume ks apps`。
+- 復元は `Restore` に `backupName` を指定して作る。
+- `kubectl get backup` は CNPG のものと衝突するので `backups.velero.io` と書く。
+
+## 10. 運用の追加（M2〜M8 で入れたもの）
+
+### 10.1 LAN 向け DNS
+- クラスタ内の CoreDNS（`kubernetes/platform/dns/`）が `192.168.210.241:53` で `*.home.arpa → 192.168.210.240` を返し、それ以外は上流（ルーター → 1.1.1.1）へ転送する。ルーターの設定は触れないので、**PC やスマホの DNS を `192.168.210.241` に向ける**と hosts の行が要らなくなる。
+- Windows: アダプターの DNS を手で変える（管理者）。`Resolve-DnsName grafana.home.arpa -Server 192.168.210.241` で先に確かめる。スマホは Wi-Fi の設定で DNS を手動にする。
+- 戻すときは DNS を自動に戻す。E2 が止まっていると、その DNS だけを向けた機器は名前が引けなくなる点に注意（上流の DNS を2番目に足しておく）。
+- 公式イメージは capabilities を drop ALL にするとファイルケイパビリティで `exec /coredns: operation not permitted` になる。`NET_BIND_SERVICE` を足し、待ち受けは 1053、Service が 53 に見せる。
+
+### 10.2 通知を Discord に切り替える
+- 今の送り先はクラスタ内のテスト用の受け口（`notifications/webhook-sink`）。Flux の Provider/Alert（v1、`kubernetes/platform/notifications/`）と Alertmanager の receiver（sink / discord / null）が入っている。
+- 切り替え: Discord のチャンネルで Webhook を作り、URL を `%USERPROFILE%\.talos-homelab\discord-webhook.txt` に1行で保存して `pwsh scripts/set-discord-webhook.ps1`。Flux 用と Alertmanager 用の Secret を SOPS で暗号化し、送り先を discord に切り替える。差分を見てコミットし、push する。
+- 元に戻すには、Alert の `providerRef` と Alertmanager の `route.receiver` を sink に戻す。
+- Alertmanager は `alertmanager.config` を丸ごと置き換える（既定の inhibit_rules も書き直している）。
+
+### 10.3 Renovate
+- `.github/workflows/renovate.yml` が毎週月曜 6:00 JST と手動（`workflow_dispatch`）で動く。設定は `renovate.json`。
+- **Actions の `GITHUB_TOKEN` で作った PR では、他の workflow（validate など）が自動で走らない**（GitHub の仕様）。PR のチェックが出ないときは、`validate` を手動で実行してから確かめる。
+- リポジトリ設定「Actions が PR を作成・承認できる」を有効にしてある（`gh api -X PUT repos/<repo>/actions/permissions/workflow` を `--input` の JSON で送る。`-F` だと反映されなかった）。
+- 実行中に main の HEAD が変わると `repository-changed` で中断し、PR も Issue も作らない（成功扱いのまま）。push が落ち着いてから手動で動かす。
+- 外部マニフェスト（Gateway API の CRD）は `vendor/` に取り込み済み。`scripts/vendor-remote.sh` の版の行を Renovate が書き換え、CI が取り込み忘れを落とす。
+
+### 10.4 ポリシーのラベル
+
+| ラベル（namespace に付ける） | 効果 |
+|---|---|
+| `homelab.dev/policy=enforced` | VAP（`latest` タグ禁止・requests 必須）と MAP（既定ラベルの付与）の対象になる |
+| `homelab.dev/default-deny=true` | Kyverno の GeneratingPolicy が、既定拒否（DNS だけ許可）の NetworkPolicy を自動で作る |
+
+- 拒否されたときは、メッセージ（`denied request: ...`）に理由が出る。VAP の段階は `validationActions` が `[Warn, Audit]`（警告だけ）→ `[Deny, Audit]`（拒否）。
+- Kyverno 1.20 は旧形式の `kyverno.io/v1` ClusterPolicy を受け付けない。`policies.kyverno.io/v1` の `GeneratingPolicy` などで書く。署名検証（`ImageValidatingPolicy`）は今は Audit。
+- 脆弱性の結果は Trivy Operator（Grafana のダッシュボード）で見る。
+- 使い分けは [Wiki: vap-vs-kyverno](../.claude/wiki/patterns/vap-vs-kyverno.md)。
+
+### 10.5 AI から読む（MCP）
+- `.mcp.json` の `kubernetes-readonly`（`kubernetes-mcp-server@0.1.3`、`scripts/mcp/kubernetes-mcp-server.toml` で `read_only = true`・Secret を扱わない）。クラスタ側の権限は `ai/mcp-readonly` の ServiceAccount（get/list/watch だけ。Secret・pods/exec・トークン発行なし。`kubernetes/ai/mcp/rbac.yaml`）。
+- kubeconfig の作成と更新: `pwsh scripts/mcp-kubeconfig.ps1`。`%USERPROFILE%\.talos-homelab\mcp-kubeconfig` に、**期限 7日（168時間）のトークン**で書く。Claude Code で認証エラーが出たら、再実行して MCP を再接続する。
+- 初回は Claude Code で `.mcp.json` のサーバーを承認する。クラスタを作り直したら、権限が戻ってから kubeconfig を作り直す。
+- 試すとき: 「失敗している Pod は？」は答えが返り、Secret の取得や Pod の削除は `Forbidden`。
+
+### 10.6 Talos のパッチ
+- `scripts/gen-config.ps1` が適用するパッチ: `common.yaml`、`network.yaml`、`disk.yaml`、`logging.yaml`（Talos のログを Alloy へ。`10.96.0.100:5170/5171`、kernel は `KmsgLogConfig`）、`user-namespaces.yaml`（`SysctlConfig` で `user.max_user_namespaces: "11255"`。`hostUsers: false` の Pod が「no space left on device」で作れない件の対処。[Wiki](../.claude/wiki/patterns/talos-user-namespaces-sysctl.md)）。
+- 変更したら 2.2 の手順（gen-config → `--dry-run` → apply）。この2つの追加は**再起動なし**で反映された。作り直すときも gen-config を通せば入る。
+
+### 10.7 Tailscale（家の外から）
+準備のみで、まだ動かしていない。手順は [tailscale.md](tailscale.md)。
+
