@@ -12,3 +12,4 @@ WikiSkillループ: raw/（生ログ）→ patterns/（パターン）→ ../ski
 | [windows-curl-schannel-revoke](patterns/windows-curl-schannel-revoke.md) | 失敗 | curl.exe が revocation status is unknown | schannel が自己署名 CA の失効確認をする | `--ssl-no-revoke` を付ける |
 | [gh-active-account-404](patterns/gh-active-account-404.md) | 失敗 | gh api の設定変更が 404 | アクティブアカウントが所有者でない | その1回だけ `GH_TOKEN=$(gh auth token -u 所有者)` |
 | [talos-rebuild-without-usb](patterns/talos-rebuild-without-usb.md) | 手順 | 作り直しで起動しない・ノードを見失う | 素の reset はブート領域まで消す、STATE を消すと DHCP の IP になる | ラベルを指定して消し、ポート 50000 で探す |
+| [flux-remote-resource-hang](patterns/flux-remote-resource-hang.md) | 失敗 | Flux の段が Reconciliation in progress のまま全部止まる | kustomization が GitHub の外部マニフェストを毎回取りに行き、取得が固まる | controller を再起動し、外部マニフェストは vendor/ に取り込む |
