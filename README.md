@@ -65,8 +65,13 @@ flowchart LR
 
 ![Grafana のクラスタ全体のダッシュボード](docs/images/grafana-cluster.png)
 
-<!-- 画像: ここに Headlamp の Flux 画面（Kustomization が全部 Ready）のスクリーンショットを置く（docs/images/headlamp-flux.png） -->
-<!-- 画像: ここに Grafana の Explore でログからトレースへ飛ぶ画面のスクリーンショットを置く（docs/images/grafana-trace.png） -->
+自作のダッシュボード「ホームラボ概要」（Git で配る。Flux の未同期・Ready でない Pod・発火中のアラートが空なら問題なし）:
+
+![ホームラボ概要のダッシュボード](docs/images/grafana-homelab.png)
+
+アプリを書き換えずに eBPF（OBI）で取ったトレース。Gatus の API 1回の中で、PostgreSQL への SQL がどう並ぶかが見える:
+
+![Gatus のトレース（HTTP と SQL）](docs/images/grafana-trace.png)
 
 ## 見どころ（実機で起きた問題と解き方）
 
