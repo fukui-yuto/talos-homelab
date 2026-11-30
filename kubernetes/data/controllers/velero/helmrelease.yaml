@@ -39,14 +39,15 @@ spec:
         volumeMounts:
           - mountPath: /target
             name: plugins
-    # 基盤向け。メモリは実測（サーバー 67Mi、エージェント 22Mi）をもとに、エージェントは Kopia が動く間の増加を見込む
+    # 基盤向け。メモリは実測（サーバー 待機時 67Mi、エージェント 22Mi）をもとにした。
+    # ただしサーバーは 192Mi だと PVC のバックアップ中に OOMKilled になった（2026-11-30）ので 384Mi。
     priorityClassName: homelab-infra
     resources:
       requests:
         cpu: 20m
-        memory: 96Mi
+        memory: 128Mi
       limits:
-        memory: 192Mi
+        memory: 384Mi
     nodeAgent:
       priorityClassName: homelab-infra
       resources:
