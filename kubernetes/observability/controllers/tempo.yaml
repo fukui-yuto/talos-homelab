@@ -32,10 +32,11 @@ spec:
               endpoint: 0.0.0.0:4318
       resources:
         requests:
-          cpu: 100m
-          memory: 256Mi
+          cpu: 20m
+          memory: 64Mi
         limits:
-          memory: 768Mi
+          # 実測は 45Mi 前後（トレースが少ないため）
+          memory: 384Mi
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true

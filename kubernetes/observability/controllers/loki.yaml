@@ -65,10 +65,11 @@ spec:
         enabled: false
       resources:
         requests:
-          cpu: 100m
-          memory: 384Mi
+          cpu: 50m
+          memory: 192Mi
         limits:
-          memory: 1Gi
+          # 実測は 160Mi 前後（約13万行・2時間分）。データが増えると伸びるので余裕を持たせる
+          memory: 768Mi
 
     # 単一バイナリではキャッシュ・ゲートウェイ・カナリア・テストは要らない（メモリの節約）
     chunksCache:

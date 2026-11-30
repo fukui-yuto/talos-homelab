@@ -4,7 +4,7 @@
 #     送り元は Talos（talos/patches/logging.yaml）。ノード側（Talos）は DNS で名前を引けないので、
 #     Alloy の Service に固定の ClusterIP（10.96.0.100。Service の範囲 10.96.0.0/12 のうち静的に割り当てる下側）を付ける。
 #  3. トレース: OBI などから OTLP（4317/4318）を受けて Tempo へ送る。
-# ログの送り先は Loki（本採用）と VictoriaLogs（M3-2 の比較用。比較が終わったら片方を消す）。
+# ログの送り先は Loki（M3-2 の比較で VictoriaLogs より Loki を採用した。理由は Wiki: loki-vs-victorialogs）。
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -66,10 +66,11 @@ spec:
           type: RuntimeDefault
       resources:
         requests:
-          cpu: 50m
-          memory: 128Mi
+          cpu: 30m
+          memory: 96Mi
         limits:
-          memory: 384Mi
+          # 実測は 100Mi 前後（全 Pod のログを API 経由で追う）
+          memory: 256Mi
       configMap:
         content: |
           // ---------- Pod のログ ----------
@@ -197,10 +198,6 @@ spec:
           loki.write "default" {
             endpoint {
               url = "http://loki.observability.svc:3100/loki/api/v1/push"
-            }
-            // M3-2 の比較用: 同じログを VictoriaLogs の Loki 互換の受け口にも送る
-            endpoint {
-              url = "http://victoria-logs.observability.svc:9428/insert/loki/api/v1/push"
             }
           }
 

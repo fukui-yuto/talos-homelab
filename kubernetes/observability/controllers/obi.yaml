@@ -62,9 +62,10 @@ spec:
     resources:
       requests:
         cpu: 50m
-        memory: 128Mi
+        memory: 192Mi
       limits:
-        memory: 512Mi
+        # 実測は 260Mi 前後（全プロセスを監視して sample だけに付ける）
+        memory: 448Mi
     config:
       create: true
       data:
