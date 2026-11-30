@@ -43,5 +43,9 @@ spec:
           memory: 128Mi
         limits:
           memory: 512Mi
+      # restricted の名前空間なので seccompProfile が要る（チャートの既定には無い）
+      podSecurityContext:
+        seccompProfile:
+          type: RuntimeDefault
       serviceMonitor:
         enabled: true
