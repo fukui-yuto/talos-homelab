@@ -1,0 +1,242 @@
+# 運用手順書（runbook）
+
+E2（Talos ノード）とクラスタを、この Windows PC から操作する手順をまとめる。コマンドは PowerShell。
+設定項目やフラグは版で変わるので、版を上げたら公式ドキュメント（context7）で確かめ直し、この文書も直す。
+
+- 対象: Talos 1.14.6 / Kubernetes 1.37.1 / Flux 2.10.1（版の一覧は [architecture.md](architecture.md#9-部品と版)）
+- 公開してよい値: ノード `192.168.210.13`（`talos-e2`）、Gateway `192.168.210.240`、LB の範囲 `192.168.210.240〜249`
+- 手元だけに置くもの: `%USERPROFILE%\.talos-homelab\`（talosconfig・kubeconfig・controlplane.yaml）、`%APPDATA%\sops\age\keys.txt`（age の秘密鍵）
+
+> 状態の凡例: ✅ 実機で通した ／ 📝 公式ドキュメントで確かめたが未実行（初めて通したら ✅ にして日付を書く）
+
+## 0. いつも最初にやること
+
+```powershell
+$env:TALOSCONFIG = "$HOME\.talos-homelab\talosconfig"
+$env:KUBECONFIG  = "$HOME\.talos-homelab\kubeconfig"
+(Get-Command kubectl -All).Source   # Docker Desktop の古い kubectl が先に来ていないか
+```
+
+## 1. 日々の操作
+
+### 1.1 電源・状態 ✅
+
+```powershell
+.\scripts\node.ps1 status   # 応答・版・サービス
+.\scripts\node.ps1 start    # Wake-on-LAN で起動し、API が応答するまで待つ
+.\scripts\node.ps1 stop     # talosctl shutdown
+.\scripts\node.ps1 reboot
+```
+
+API が応答せず固まったときだけ、本体の電源ボタンで入れ直す。
+
+### 1.2 健全性の確認（まとめて） 📝
+
+```powershell
+talosctl -n 192.168.210.13 health
+kubectl get nodes -o wide
+kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg status --brief
+flux check
+flux get sources git -A
+flux get kustomizations -A
+flux get helmreleases -A
+kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded
+kubectl top nodes
+```
+
+### 1.3 ログを見る
+
+```powershell
+talosctl -n 192.168.210.13 dashboard            # 画面で全体を見る（q で終了）
+talosctl -n 192.168.210.13 dmesg | Select-String -Pattern 'nvme|xfs|error' | Select-Object -Last 30
+talosctl -n 192.168.210.13 logs kubelet --tail 50
+talosctl -n 192.168.210.13 service              # Talos のサービス一覧
+flux logs --level=error --since=1h
+```
+
+NVMe の不具合（[hardware.md](hardware.md#crucial-p2phison-系の不具合と対策2026-11-30)）が再発していないかは `dmesg` の `nvme` / `xfs` で見る。
+
+## 2. 変更を入れる
+
+### 2.1 Kubernetes 側（Flux 経由） ✅
+
+1. `kubernetes/` 以下を編集する（構成は [kubernetes/README.md](../kubernetes/README.md)）。
+2. 秘密は `*.sops.yaml` にして `sops -e -i <file>` で暗号化してから置く。
+3. `gitleaks git --no-banner` で漏れがないか確かめ、コミットして push する。
+4. すぐ反映させたいとき:
+
+```powershell
+flux reconcile source git flux-system
+flux reconcile kustomization infrastructure --with-source
+flux get kustomizations -A
+```
+
+手で `kubectl apply` したものは、Flux 管理のものなら次の同期で戻される。試しに手で触るときは `flux suspend kustomization <名前>` で止め、終わったら `flux resume` する。
+
+### 2.2 Talos 側（machine config のパッチ） ✅
+
+```powershell
+# talos/patches/*.yaml を編集したあと
+.\scripts\gen-config.ps1                       # 復号 → 生成 → validate
+talosctl -n 192.168.210.13 apply-config --file $HOME\.talos-homelab\controlplane.yaml --dry-run
+talosctl -n 192.168.210.13 apply-config --file $HOME\.talos-homelab\controlplane.yaml
+```
+
+`--dry-run` で差分と「再起動が要るか」を先に見る。
+
+## 3. 版を上げる
+
+順番は「Talos → Kubernetes → Cilium → その他のチャート」。1つずつ上げ、上げるたびに 1.2 の確認をする。
+公開から 7 日未満の版は使わない（全体の決まり）。互換表（Cilium の対応 Kubernetes 版など）を先に確かめる。
+
+### 3.1 Talos 📝
+
+Talos 1.14 からインストーラーは Image Factory のものだけになった。スキーマ ID は [talos/README.md](../talos/README.md#image-factory) のものを使う（拡張と NVMe のカーネル引数が入っている）。
+
+```powershell
+talosctl -n 192.168.210.13 etcd snapshot "$HOME\.talos-homelab\backup\etcd-$(Get-Date -Format yyyyMMdd-HHmm).snapshot"   # 先にバックアップ
+talosctl -n 192.168.210.13 upgrade --image factory.talos.dev/metal-installer/<スキーマID>:v<新しい版>
+```
+
+- シングルノードなので drain（既定で有効）で全 Pod が止まり、再起動後に戻る。local-path の PVC を使う Pod は同じノードに戻るので問題ない。
+- 上げたら `talos/README.md` と `talos/patches/disk.yaml`（`installer.image`）の版を直す。talosctl も同じ版に合わせる。
+
+### 3.2 Kubernetes 📝
+
+```powershell
+talosctl -n 192.168.210.13 upgrade-k8s --to <新しい版> --dry-run   # 計画だけ見る
+talosctl -n 192.168.210.13 upgrade-k8s --to <新しい版>
+```
+
+上げたら kubectl も合わせ、`talos/README.md` の版を直す。
+
+### 3.3 Helm チャート（Cilium・cert-manager など） ✅
+
+`kubernetes/**/helmrelease.yaml` の `version` を変えて push するだけ。Cilium はリリースノートの「Upgrade notes」を必ず読む（values の名前が変わることがある）。
+
+## 4. バックアップと復元
+
+### 4.1 etcd のスナップショット ✅（2026-11-30、約28MB）
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.talos-homelab\backup" | Out-Null
+talosctl -n 192.168.210.13 etcd snapshot "$HOME\.talos-homelab\backup\etcd-$(Get-Date -Format yyyyMMdd-HHmm).snapshot"
+```
+
+出力の hash・revision・total keys を控える。置き場所は PC（SSD が 1 枚なので、ノードの中に置かない）。
+
+### 4.2 etcd から復元する 📝
+
+etcd が壊れた・データが消えたとき。シングルノードなので、復元すると「スナップショットを取った時点」に戻る。
+
+```powershell
+# 1) etcd のデータを消して再起動（etcd が動いていない状態で使う）
+talosctl -n 192.168.210.13 reset --graceful=false --reboot --system-labels-to-wipe=EPHEMERAL
+# 2) etcd が Preparing になるまで待つ
+talosctl -n 192.168.210.13 service etcd
+# 3) スナップショットから bootstrap
+talosctl -n 192.168.210.13 bootstrap --recover-from=$HOME\.talos-homelab\backup\<ファイル名>.snapshot
+```
+
+EPHEMERAL（`/var`）を消してもユーザーボリューム `local-path`（PVC のデータ）は消えない。
+
+### 4.3 PVC のデータ
+
+今は手段がない（ロードマップの Velero / VolSync で入れる予定。[roadmap.md](roadmap.md)）。大事なデータは置かない。
+
+## 5. 作り直す（ゼロから同じ状態へ） 📝
+
+学習の目的は「壊して作り直せる」こと。手順は次のとおり。初めて通しで成功したら、かかった時間と詰まった点をここに書く。
+
+1. **消す**: `talosctl -n 192.168.210.13 reset --graceful=false --reboot`（ディスクを消してメンテナンスモードで起動し直す。PVC のデータも消える）
+   - 立ち上がらないときは USB の ISO で起動する（[talos/README.md](../talos/README.md#image-factory)。抜き忘れに注意: [Wiki](../.claude/wiki/patterns/talos-usb-halt-if-installed.md)）
+2. **設定を入れる**: [talos/README.md の「設定の生成と適用」](../talos/README.md#設定の生成と適用) の「初回」をそのまま行う（`apply-config --insecure` → `bootstrap` → `kubeconfig`）
+3. **Cilium と CRD**: [Cilium の README](../kubernetes/infrastructure/controllers/cilium/README.md#初回手動のインストール) のとおり helm で入れる（Flux より前に CNI が要る）
+4. **Flux**: 下の 5.1
+5. **待つ**: `flux get kustomizations -A` が全部 Ready になるまで。`kubectl get pods -A` で全部 Running を確かめる
+6. **PC 側**: 名前解決と CA の信頼（6 章）。CA は作り直すと別物になるので入れ直す
+
+### 5.1 Flux を入れ直す 📝
+
+リポジトリには `kubernetes/clusters/homelab/flux-system/` が既にあるので、同じパスで bootstrap すれば続きから動く。
+
+```powershell
+# age の秘密鍵を Secret にする（キー名は .agekey で終わること）
+kubectl create namespace flux-system
+kubectl -n flux-system create secret generic sops-age --from-file=age.agekey="$env:APPDATA\sops\age\keys.txt"
+
+# GitHub の PAT（Administration: write を一時的に）を環境変数に入れて bootstrap
+$env:GITHUB_TOKEN = Read-Host -AsSecureString | ConvertFrom-SecureString -AsPlainText
+flux bootstrap github --owner=fukui-yuto --repository=talos-homelab --personal --branch=main --path=kubernetes/clusters/homelab --token-auth=false --read-write-key=false
+Remove-Item Env:GITHUB_TOKEN
+```
+
+- 注意（未確認）: Flux の公式ドキュメントには「Deploy Key は bootstrap に使った PAT にひもづき、PAT を消す・期限が切れると Deploy Key も動かなくなる」とある。設計書では「PAT は使い終わったら失効させる」としているので、**失効後も同期が続くかを確かめる**（[roadmap.md](roadmap.md) の手順 R0）。続かない場合は、自分で作った鍵を Deploy Key に登録して `flux bootstrap git --private-key-file` を使うか、GitHub App にする。
+
+## 6. Windows PC 側の準備
+
+### 6.1 名前解決（hosts） ✅/📝
+
+ルーターの DNS に登録できるまでは、管理者の PowerShell で hosts に足す。サービスを足したら行も足す。
+
+```powershell
+Add-Content -Path C:\Windows\System32\drivers\etc\hosts -Value "192.168.210.240 grafana.home.arpa sample.home.arpa"
+Resolve-DnsName grafana.home.arpa
+```
+
+### 6.2 自己署名 CA を信頼する 📝
+
+- CA を Windows に入れる前に確かめたいときは `curl.exe --cacert <ca.crt> --ssl-no-revoke https://grafana.home.arpa`。Windows の curl（schannel）は `--ssl-no-revoke` が無いと「revocation status is unknown」で失敗する（自己署名 CA には失効情報の配布先が無いため）。
+- HTTPRoute を作った直後の数秒は 503 が返る。少し待ってからやり直す。
+
+
+```powershell
+$b64 = kubectl -n cert-manager get secret homelab-root-ca -o jsonpath='{.data.ca\.crt}'
+[IO.File]::WriteAllBytes("$HOME\.talos-homelab\homelab-root-ca.crt", [Convert]::FromBase64String($b64))
+Import-Certificate -FilePath "$HOME\.talos-homelab\homelab-root-ca.crt" -CertStoreLocation Cert:\CurrentUser\Root
+curl.exe -I https://grafana.home.arpa
+```
+
+- 公開してよいのは証明書（`ca.crt`）だけ。秘密鍵（`tls.key`）は取り出さない。
+- 作り直したら古い CA を消す: `Get-ChildItem Cert:\CurrentUser\Root | Where-Object Subject -like '*homelab root CA*' | Remove-Item`
+
+### 6.3 各サービスの入り方 ✅
+
+| サービス | URL | 入り方 |
+|---|---|---|
+| Grafana | `https://grafana.home.arpa` | ユーザー `admin`。パスワードは SOPS の Secret `monitoring/grafana-admin`（下のコマンド） |
+| サンプルのメモ帳 | `https://sample.home.arpa` | 認証なし。データは PVC `sample/sample-data`（1Gi） |
+
+```powershell
+$b64 = kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}'
+[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64))
+```
+
+Talos ではコントロールプレーンの一部（etcd・scheduler・controller-manager・kube-proxy）を Prometheus から見ていない（kube-proxy は無く、他は Talos の作りで外から取れないため既定の監視を切った）。それ以外のターゲットはすべて up になっていれば正常。
+
+## 7. 秘密情報
+
+| 起きたこと | やること |
+|---|---|
+| 新しい秘密を足す | `*.sops.yaml` の名前で作り、`sops -e -i` で暗号化。`kubernetes/` 以下は `data` / `stringData` だけ暗号化される（`.sops.yaml` のルール） |
+| 中身を変える | `sops <file>` でエディタが開く（保存すると暗号化し直す） |
+| age の秘密鍵を失くした | パスワードマネージャーの控えから `%APPDATA%\sops\age\keys.txt` に戻す。控えも無いなら、Talos の秘密（`talos/secrets.sops.yaml`）を作り直す＝クラスタを作り直す |
+| 秘密をコミットしてしまった | push 前なら履歴から消す。push 後は**その秘密を作り直す**（履歴の書き換えだけでは不十分）。Talos の秘密なら `gen secrets` からやり直し |
+| gitleaks のフックで止まった | `--no-verify` で回避しない。何が引っかかったかを確かめて直す |
+
+## 8. 困ったとき（症状 → 見る所）
+
+過去に起きた失敗と対処は Wiki にある（[.claude/wiki/index.md](../.claude/wiki/index.md)）。
+
+| 症状 | まず見る所 |
+|---|---|
+| etcd / kubelet が Preparing のまま | `talosctl dmesg` の nvme/xfs エラー → [crucial-p2-write-zeroes](../.claude/wiki/patterns/crucial-p2-write-zeroes.md) |
+| USB から起動して Booting のまま | [talos-usb-halt-if-installed](../.claude/wiki/patterns/talos-usb-halt-if-installed.md) |
+| sops が "no matching creation rules" | [sops-path-regex-windows](../.claude/wiki/patterns/sops-path-regex-windows.md) |
+| ノードが NotReady | `cilium-dbg status`。Cilium の Pod が動いているか |
+| Flux の GitRepository が Ready=False | `flux get sources git -A` のメッセージ。DNS（`lookup github.com ... server misbehaving`）なら CoreDNS と Cilium、認証なら Deploy Key（5.1 の注意） |
+| HelmRelease が失敗 | `flux get helmreleases -A`、`kubectl -n <ns> describe helmrelease <名前>`。直したら `flux reconcile helmrelease <名前> -n <ns> --force` |
+| LB の IP が `<pending>` | `kubectl get ciliumloadbalancerippool`、範囲の空き。L2 アナウンスは `eno1` 限定 |
+| ブラウザで証明書エラー | 6.2 の CA を入れたか。作り直した後なら CA が変わっている |
+| `*.home.arpa` が開けない | 6.1 の hosts。`kubectl -n gateway get gateway homelab` が Programmed=True か |
+| hubble-ui が ImagePullBackOff | Pod を消して取り直す（[Cilium の README](../kubernetes/infrastructure/controllers/cilium/README.md)） |
