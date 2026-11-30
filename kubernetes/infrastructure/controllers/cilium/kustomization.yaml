@@ -11,3 +11,6 @@ configMapGenerator:
       - values.yaml
 generatorOptions:
   disableNameSuffixHash: true
+  # values を変えたら helm-controller がすぐ upgrade する（無いと HelmRelease の interval 30m まで反映されない）
+  labels:
+    reconcile.fluxcd.io/watch: Enabled
