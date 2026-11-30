@@ -1,0 +1,40 @@
+# sample 名前空間の通信の既定拒否（ロードマップ M4-2）。CiliumNetworkPolicy（Cilium 1.20）。
+# 許す:
+#   入口 Gateway（gateway/homelab）の Envoy → メモ帳の 8080/TCP。Gateway 経由の通信は reserved の ingress identity から来る。
+#   入口 kubelet の readinessProbe（host）→ 8080/TCP。Cilium は既定でも host からを許すが、設定が変わっても困らないよう明示する。
+# 拒否する: 上記以外すべて。出口は一切許さない（busybox の httpd と CGI は外へも DNS へも出ない。Hubble で出口の通信が無いことを確認）。
+#   ほかの名前空間の Pod から sample へ直接つなぐと DROPPED になる（M4-2 の完了の条件）。
+# Prometheus は sample を scrape していない（ServiceMonitor・PodMonitor なし）ので monitoring からの入口は無い。
+# 落ちた通信の見方: runbook 8（hubble observe --namespace sample --verdict DROPPED）。
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: default-deny
+  namespace: sample
+spec:
+  description: "sample 名前空間の全 Pod を ingress・egress とも既定拒否にする"
+  endpointSelector: {}
+  # 空のルールは何も許さず、選んだ Pod を既定拒否の状態にするだけ
+  ingress:
+    - {}
+  egress:
+    - {}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: sample
+  namespace: sample
+spec:
+  description: "メモ帳への入口（Gateway とプローブ）だけを許す"
+  endpointSelector:
+    matchLabels:
+      app: sample
+  ingress:
+    - fromEntities:
+        - ingress
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

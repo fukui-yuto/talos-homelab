@@ -1,0 +1,70 @@
+# headlamp 名前空間の通信の既定拒否（ロードマップ M4-2）。CiliumNetworkPolicy（Cilium 1.20）。
+# 許す:
+#   入口 Gateway（gateway/homelab）の Envoy → Headlamp の 4466/TCP。Gateway 経由の通信は reserved の ingress identity から来る。
+#   入口 kubelet のプローブ（host）→ 4466/TCP。Cilium は既定でも host からを許すが、設定が変わっても困らないよう明示する。
+#   出口 kube-dns（53/UDP・TCP）。DNS の L7 ルールで問い合わせを Cilium の DNS プロキシに通し、toFQDNs の IP を覚えさせる。
+#   出口 kube-apiserver の 6443/TCP。画面の操作はすべて API サーバー経由（Talos では 10.96.0.1:443 → ノードの 6443）。
+#   出口 init コンテナが Flux プラグインを取る github.com → release-assets.githubusercontent.com の 443/TCP
+#        （2026-12-01 に curl -sIL で確認したリダイレクト先。古い置き場の objects.githubusercontent.com も許す）。
+# 拒否する: 上記以外すべて（ほかの名前空間の Pod から Headlamp へ直接つなぐ、Headlamp からほかの Pod・外部へ出る）。
+# Prometheus は Headlamp を scrape していない（ServiceMonitor・PodMonitor なし）ので monitoring からの入口は無い。
+# 落ちた通信の見方: runbook 8（hubble observe --namespace headlamp --verdict DROPPED）。
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: default-deny
+  namespace: headlamp
+spec:
+  description: "headlamp 名前空間の全 Pod を ingress・egress とも既定拒否にする"
+  endpointSelector: {}
+  # 空のルールは何も許さず、選んだ Pod を既定拒否の状態にするだけ
+  ingress:
+    - {}
+  egress:
+    - {}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: headlamp
+  namespace: headlamp
+spec:
+  description: "Headlamp に必要な通信だけを許す"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: headlamp
+  ingress:
+    - fromEntities:
+        - ingress
+        - host
+      toPorts:
+        - ports:
+            - port: "4466"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              # 検索ドメイン付きの問い合わせ（github.com.headlamp.svc.cluster.local など）も通すため全部許す
+              - matchPattern: "*"
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toFQDNs:
+        - matchName: github.com
+        - matchName: release-assets.githubusercontent.com
+        - matchName: objects.githubusercontent.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

@@ -292,3 +292,5 @@ Talos ではコントロールプレーンの一部（etcd・scheduler・control
 | ブラウザで証明書エラー | 6.2 の CA を入れたか。作り直した後なら CA が変わっている |
 | `*.home.arpa` が開けない | 6.1 の hosts。`kubectl -n gateway get gateway homelab` が Programmed=True か |
 | hubble-ui が ImagePullBackOff | Pod を消して取り直す（[Cilium の README](../kubernetes/infrastructure/controllers/cilium/README.md)） |
+| 既定拒否を入れた namespace（`headlamp`・`sample`）で画面が開かない・取得に失敗する | `kubectl -n kube-system exec ds/cilium -c cilium-agent -- hubble observe --namespace <ns> --verdict DROPPED --last 50` で落ちた相手とポートを見て、その namespace の `networkpolicy.yaml` に許可を足す。外部の名前（toFQDNs）なら `hubble observe --namespace <ns> --protocol dns` で実際に引いた名前を確かめる |
+| ポリシーが効いているか | `kubectl get cnp -A`（VALID が True か）、`kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg endpoint list` の POLICY (ingress/egress) ENFORCEMENT が Enabled か |
