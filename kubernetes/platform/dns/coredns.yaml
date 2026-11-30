@@ -49,6 +49,8 @@ spec:
       labels:
         app: lan-dns
     spec:
+      # 基盤向け（PriorityClass homelab-infra）。資源が足りないとき、アプリより先に追い出されない
+      priorityClassName: homelab-infra
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
@@ -79,9 +81,9 @@ spec:
           resources:
             requests:
               cpu: 10m
-              memory: 16Mi
+              memory: 12Mi
             limits:
-              memory: 64Mi
+              memory: 48Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

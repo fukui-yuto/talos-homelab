@@ -30,6 +30,8 @@ spec:
       labels:
         app: webhook-sink
     spec:
+      # 基盤向け（PriorityClass homelab-infra）。資源が足りないとき、アプリより先に追い出されない
+      priorityClassName: homelab-infra
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
@@ -53,9 +55,9 @@ spec:
           resources:
             requests:
               cpu: 5m
-              memory: 8Mi
+              memory: 4Mi
             limits:
-              memory: 32Mi
+              memory: 16Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
