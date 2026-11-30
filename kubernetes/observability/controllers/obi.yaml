@@ -62,5 +62,9 @@ spec:
             - k8s_namespace: sample
         otel_traces_export:
           endpoint: http://alloy.observability.svc:4318
+        # メトリクスは OTLP では送らない（チャートの既定は ノードの IP:4318 で、受け手が無く失敗し続ける）。
+        # （OBI 自身の Prometheus の口 9090 はあるが、今回は使わない）
+        otel_metrics_export:
+          endpoint: ""
     env:
       OTEL_EBPF_DISCOVERY_POLL_INTERVAL: 5s
