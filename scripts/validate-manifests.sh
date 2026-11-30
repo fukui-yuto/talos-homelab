@@ -24,13 +24,12 @@ check() { # $1=説明 $2=コマンド（標準出力のマニフェストを検�
 echo "=== kubernetes/clusters/homelab (Flux Kustomization 群)"
 "${KUBECONFORM[@]}" kubernetes/clusters/homelab/*.yaml || fail=1
 
-for d in \
-  kubernetes/clusters/homelab/flux-system \
-  kubernetes/infrastructure/controllers \
-  kubernetes/infrastructure/configs \
-  kubernetes/monitoring \
-  kubernetes/monitoring/configs \
-  kubernetes/apps; do
+# Flux の Kustomization の spec.path をすべて拾って検査する（段を足しても、ここは直さなくてよい）
+mapfile -t dirs < <(
+  { echo kubernetes/clusters/homelab/flux-system
+    grep -h '^  path: ' kubernetes/clusters/homelab/*.yaml | sed -e 's/^  path: *//' -e 's#^\./##'
+  } | grep -v '^kubernetes/clusters/homelab$' | sort -u)
+for d in "${dirs[@]}"; do
   check "$d" kustomize build "$d"
 done
 
