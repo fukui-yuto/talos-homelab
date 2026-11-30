@@ -9,3 +9,4 @@ WikiSkillループ: raw/（生ログ）→ patterns/（パターン）→ ../ski
 | [powershell-empty-arg](patterns/powershell-empty-arg.md) | 失敗 | ssh 鍵が使えない | PowerShell 7 で `'""'` が文字列 `""` になる | 空の引数は `''`。作った鍵を `-y -P ''` で確かめる |
 | [talos-usb-halt-if-installed](patterns/talos-usb-halt-if-installed.md) | 失敗 | USB の Talos が Booting のまま API が開かない | ISO の halt_if_installed が SSD の Talos を見て停止 | SSD を消すか USB を抜く |
 | [crucial-p2-write-zeroes](patterns/crucial-p2-write-zeroes.md) | 失敗 | etcd が Preparing のまま・XFS 破損 | Crucial P2 の WRITE_ZEROES タイムアウト | schematic にカーネル引数を足して入れ直す |
+| [windows-curl-schannel-revoke](patterns/windows-curl-schannel-revoke.md) | 失敗 | curl.exe が revocation status is unknown | schannel が自己署名 CA の失効確認をする | `--ssl-no-revoke` を付ける |
