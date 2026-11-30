@@ -30,3 +30,6 @@ Thumbs.db
 
 # Claude のセッション引き継ぎ（ローカル専用）
 .claude/handoff/
+
+# 子エージェントの作業用 worktree（ローカル専用）
+.claude/worktrees/
