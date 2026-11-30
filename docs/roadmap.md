@@ -79,7 +79,7 @@ M6〜M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあ�
   - ねらい: Deploy Key と PAT の関係を理解する（Flux の文書には「PAT が消えると Deploy Key も止まる」とある）。
   - 手順: GitHub の PAT の一覧で bootstrap に使った PAT が残っているか確かめる → 失効済みなら `flux get sources git -A` が Ready か見る。止まるなら自前の鍵を Deploy Key に登録し `flux bootstrap git --private-key-file` に切り替える（または GitHub App）。
   - 完了: PAT を失効させた状態で、push から数分で反映される。結果を runbook 5.1 に書く。
-- [ ] **M2-1 Renovate**
+- [ ] **M2-1 Renovate**（2026-12-01: `renovate.json` を作り、validator で検証済み。残りは GitHub App のインストールと、Dependency Dashboard の確認。外部マニフェストは `scripts/vendor-remote.sh` で vendor/ に取り込む方式に変えた（GitHub から毎回取ると、取得が止まったときに Flux ごと固まったため）。Renovate はスクリプトの版の行を書き換え、CI が取り込み忘れを落とす）
   - ねらい: 依存の版を宣言的に追う仕組み。リリースノートを読んで判断する習慣。
   - 手順: GitHub App の Renovate をこのリポジトリだけに入れる → `renovate.json` に、Flux の manager の対象（`kubernetes/**/*.yaml`）、`minimumReleaseAge: "7 days"`、Talos のインストーラーと talosctl を追う正規表現の manager、Gateway API の CRD の URL を追う設定 → まず Dependency Dashboard の Issue で一覧が正しいか見る。
   - 完了: Dependency Dashboard に Cilium・cert-manager・kube-prometheus-stack・Talos が並ぶ。PR を1つマージして Flux が反映する。
@@ -87,10 +87,10 @@ M6〜M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあ�
   - 通知先: **Discord**（2026-11-30 決定）。通知用のチャンネルと Webhook を作っておく。
   - 手順: Flux の Provider（v1、type は discord）と Alert で `error` を通知 → Alertmanager の通知先も同じ Discord に → Webhook の URL は SOPS。
   - 完了: わざと壊したマニフェストを push すると数分で通知が届き、直すと解決の通知が届く。
-- [ ] **M2-3 基本のアラート**
+- [x] **M2-3 基本のアラート**（2026-12-01: `kubernetes/monitoring/configs/`。平常時に鳴っているのは Watchdog だけ（シングルノードで鳴り続けるものは無かった）。ディスク（/var・local-path の空き 15%/5%）と証明書（cert-manager の ServiceMonitor、Ready でない・残り14日・metrics が取れない）を足した。閾値 0.999 の一時ルールで、発火して Alertmanager に届くことを確かめた。Flux の失敗は M2-2 の通知で扱う）
   - 手順: kube-prometheus-stack の既定ルールのうち、シングルノードで鳴り続けるもの（etcd のメンバー数、コントロールプレーンの冗長など）を止める → 足すもの: ディスクの残り（local-path・EPHEMERAL）、証明書の期限（cert-manager）、Flux の失敗、NVMe のエラー（ノードのログから、M3 以降）。
   - 完了: 平常時に鳴っているアラートが 0。ディスクの閾値を一時的に下げて鳴ることを確かめる。
-- [ ] **M2-4 etcd の定期バックアップ**
+- [x] **M2-4 etcd の定期バックアップ**（2026-12-01: `scripts/register-backup-task.ps1` で毎日 21:00 に登録（管理者は不要、PC が止まっていたら次に起きたときに動く）。手で1回動かし、結果 0 とファイルを確かめた。イベントログにはソースの登録（管理者）が要るので、`backup\backup.log` の ERROR の行と、タスクの「前回の実行結果」で失敗が分かるようにした。「3日続けて増える」は 2026-12-04 に確かめる）
   - 手順: 手順10 のスクリプトを Windows のタスクスケジューラに登録（毎日、PC が起きている時間）。失敗したらイベントログに残す。
   - 完了: 3日続けてファイルが増え、古いものが消えている。
 - [ ] **M2-5 名前解決をルーターへ**
