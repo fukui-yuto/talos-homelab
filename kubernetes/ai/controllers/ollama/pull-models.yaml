@@ -1,0 +1,64 @@
+# モデルの取得（Ollama のクライアントとして Service ollama に pull させる）。取得済みなら数秒で終わる。
+# モデルを変えるときは MODELS を書き換える。Job は変更できないので、Flux に作り直させる（force）。
+# ライセンス:
+#   qwen3:4b-instruct-2507-q4_K_M … Apache-2.0（ツール呼び出しに対応。kagent 用の第一候補）
+#   llama3.2:3b … Llama 3.2 Community License（比較用。月間利用者 7 億人超などの制限があるが、ホームラボの利用は問題なし）
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ollama-pull-models
+  namespace: ai
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: pull
+          image: docker.io/ollama/ollama:0.40.18@sha256:1cabd20e1762a7a8444bf4a7110b346d923cd77ab6c97c984434140638c913ec
+          env:
+            - name: HOME
+              value: /home/ollama
+            - name: OLLAMA_HOST
+              value: http://ollama:11434
+            - name: MODELS
+              value: "qwen3:4b-instruct-2507-q4_K_M llama3.2:3b"
+          command:
+            - /bin/sh
+            - -euc
+            - |
+              # サーバーが起きるまで待つ
+              until ollama list >/dev/null 2>&1; do sleep 5; done
+              for m in $MODELS; do
+                echo "pull $m"
+                ollama pull "$m"
+              done
+              ollama list
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: home
+              mountPath: /home/ollama
+      volumes:
+        - name: home
+          emptyDir:
+            sizeLimit: 50Mi

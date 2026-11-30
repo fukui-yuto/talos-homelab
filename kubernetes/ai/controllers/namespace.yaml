@@ -1,0 +1,8 @@
+# AI 関連（Ollama・kagent・MCP 用 ServiceAccount）。特権は要らないので restricted で動かす。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ai
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted

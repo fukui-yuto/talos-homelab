@@ -1,0 +1,13 @@
+# kubernetes-mcp-server（containers/kubernetes-mcp-server 0.1.3）の設定。.mcp.json から --config で読む。
+# kubeconfig のパスはここに書かず、環境変数 KUBECONFIG（.mcp.json で MCP_KUBECONFIG から渡す）で指す。
+# 秘密は書かない。
+
+# 書き込み系のツール（リソースの作成・更新・削除、Pod の exec など）を一切出さない
+read_only = true
+
+# 念のための二重の守り: クラスタ側の RBAC（kubernetes/ai/mcp/rbac.yaml）でも Secret は読めないが、
+# サーバー側でも Secret を扱わせない。
+[[denied_resources]]
+group = ""
+version = "v1"
+kind = "Secret"

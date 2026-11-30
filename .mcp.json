@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "kubernetes-readonly": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "kubernetes-mcp-server@0.1.3",
+        "--config",
+        "scripts/mcp/kubernetes-mcp-server.toml"
+      ],
+      "env": {
+        "KUBECONFIG": "${MCP_KUBECONFIG:-${USERPROFILE}/.talos-homelab/mcp-kubeconfig}"
+      }
+    }
+  }
+}
