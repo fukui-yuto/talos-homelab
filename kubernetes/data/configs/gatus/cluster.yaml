@@ -18,12 +18,30 @@ spec:
       memory: 128Mi
     limits:
       memory: 384Mi
+  # 作り直したら S3 のバックアップから戻る（M5-3 の訓練で確かめた形）。
+  # 最初の1回（S3 に何も無いとき）だけ、下の recovery を initdb に差し替える:
+  #   initdb: {database: gatus, owner: gatus}   （externalClusters は消す）
   bootstrap:
-    initdb:
+    recovery:
+      source: origin
+      # 戻したあとアプリが使う DB とユーザー（Secret gatus-db-app の中身になる）
       database: gatus
       owner: gatus
+  # 戻す元。serverName は「前の世代の」アーカイブ名。
+  externalClusters:
+    - name: origin
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: gatus-store
+          serverName: gatus-db
   plugins:
     - name: barman-cloud.cloudnative-pg.io
       isWALArchiver: true
       parameters:
         barmanObjectName: gatus-store
+        # 新しい世代のアーカイブ名。戻した直後に古い名前（gatus-db）へ書くと、
+        # 既にあるアーカイブと衝突して WAL が拒否されるため、作り直すたびに世代を上げる:
+        #   次の作り直し → externalClusters の serverName を今の値（gatus-db-g2）にし、
+        #   ここを gatus-db-g3 にする。
+        serverName: gatus-db-g2
