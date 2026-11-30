@@ -10,7 +10,7 @@
 - **多層の守り**: Pod Security、既定拒否の NetworkPolicy、VAP/MAP、Kyverno、Trivy Operator、Tetragon。
 - **バックアップと時点復元**: CloudNativePG（DB の時点指定の復元）と Velero（PVC）を、この PC 上の S3 へ。etcd のスナップショットも毎日取っています。
 - **AI 連携**: 読み取り専用の MCP サーバーで、Claude からクラスタを調べられます。CPU の Ollama も測りました。
-- **作り直し**: ノードを消してから全部が元どおりに動くまで約20分（M1 で通しで確認。データ込みの訓練は実施中）。
+- **作り直し**: ノードを消してから全部が元どおりに動くまで約20分。アプリのデータ（PVC と PostgreSQL）も S3 から戻ることを通しで確かめた（M5-3、データ込みで約20分半）。
 
 ## 全体像
 
@@ -74,7 +74,7 @@ flowchart LR
 |---|---|---|---|
 | etcd が Preparing のまま進まず、XFS が壊れる | Crucial P2（NVMe）が WRITE_ZEROES でタイムアウトする | Image Factory の schematic にカーネル引数を足したイメージで入れ直した | [Wiki](.claude/wiki/patterns/crucial-p2-write-zeroes.md) |
 | USB メモリなしで OS を入れ替えたい | Talos はメンテナンスモードで起動する必要がある | 既存の Linux から Talos の kernel/initramfs を kexec で起動した | [Wiki](.claude/wiki/patterns/kexec-remote-install.md) |
-| 作り直したら起動しない・ノードを見失う | 素の `talosctl reset` はブート領域まで消す。STATE を消すと固定 IP の設定も消える | 消すパーティションをラベルで指定し、DHCP の IP をポート 50000 で探す | [runbook 5](docs/runbook.md#5-作り直すゼロから同じ状態へ-2026-11-30約20分) |
+| 作り直したら起動しない・ノードを見失う | 素の `talosctl reset` はブート領域まで消す。STATE を消すと固定 IP の設定も消える | 消すパーティションをラベルで指定し、DHCP の IP をポート 50000 で探す | [runbook 5](docs/runbook.md#5-作り直すゼロから同じ状態へ-2026-12-01-データ込み約20分半) |
 | Flux の Deploy Key が PAT の失効で止まる心配 | `flux bootstrap github` の Deploy Key は PAT にひもづく | 自前の SSH 鍵を読み取り専用の Deploy Key にし、PAT を使わずに入れ直す方式にした | [runbook 5.1](docs/runbook.md#51-flux-を入れ直す-2026-11-30pat-なし) |
 | metrics-server に `--kubelet-insecure-tls` を使いたくない | kubelet の証明書が自己署名 | `serverTLSBootstrap` と CSR の自動承認で、kubelet の証明書をクラスタの CA で発行した | [talos/patches/common.yaml](talos/patches/common.yaml) |
 | Flux の段が全部 Reconciliation in progress のまま止まる | kustomization が GitHub の外部マニフェストを毎回取りに行き、取得が固まった | 外部マニフェストを `vendor/` に取り込み（`scripts/vendor-remote.sh`）、版の更新は Renovate、取り込み忘れは CI が落とす | [Wiki](.claude/wiki/patterns/flux-remote-resource-hang.md) |
@@ -218,7 +218,7 @@ scripts/                    この PC から使うスクリプト（電源操作
 - [ ] **M2 運用の自動化**: 通知・基本のアラート・etcd の定期バックアップ・LAN 向け DNS は完了。**Renovate は動作の確認待ち**（Dependency Dashboard）、Discord への切り替えはユーザーの操作
 - [x] **M3 観測**: Alloy＋Loki（VictoriaLogs と比べて採用）、OBI＋Tempo（対象は Gatus）、ダッシュボードを Git で管理
 - [x] **M4 セキュリティ**: Pod Security、既定拒否、VAP/MAP、Kyverno、Trivy Operator（Critical 1件は修正版待ち）、Tetragon
-- [ ] **M5 データとバックアップ**: S3（PC）・CloudNativePG（時点復元）・Velero は完了。**データ込みの作り直し訓練（M5-3）は実施中**
+- [x] **M5 データとバックアップ**: S3（PC）・CloudNativePG（時点復元）・Velero・データ込みの作り直し訓練（約20分半）
 - [ ] **M6 家の外から（Tailscale）**: 準備のみ。OAuth クライアントの作成待ち（[docs/tailscale.md](docs/tailscale.md)）
 - [x] **M7 新機能の実験**: 6件を実施して消した（Flux Operator は未実施）
 - [x] **M8 AI × Kubernetes**: MCP（読み取り専用）と Ollama は完了。kagent は試して外した

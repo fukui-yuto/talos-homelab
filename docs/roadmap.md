@@ -2,7 +2,7 @@
 
 > 到達目標は [architecture.md](architecture.md)（最終構成の仕様）。この文書は「何を・なぜ・どの順で・どこまでやれば完了か」を決める。
 > 作業が終わったらチェックを付け、日付と気づきを書く。学びと失敗は Wiki（[.claude/wiki/](../.claude/wiki/index.md)）にも残す。
-> **進み具合（2026-12-01）**: M1〜M5-2・M7・M8 は完了。M5-3（データ込みの作り直し）は実施中、M6 は準備のみ（ユーザーの操作待ち）、M2-1 は Dashboard の確認待ち。試して外したもの（M8-2 kagent）や未実施のもの（M7 の Flux Operator、ExternalAuth）も、各項目に正直に書いた。
+> **進み具合（2026-12-01）**: M1〜M5・M7・M8 は完了（M5-3 のデータ込みの作り直しも成功）。M6 は準備のみ（ユーザーの操作待ち）、M2-1 は Dashboard の確認待ち。試して外したもの（M8-2 kagent）や未実施のもの（M7 の Flux Operator、ExternalAuth）も、各項目に正直に書いた。
 > 版や動向は 2026-11-30 時点の調べ（下の「出典」）。導入するときは公式ドキュメント（context7）で確かめ直す。
 
 ## 1. 2026年後半の動向と、このラボで取り入れる理由
@@ -70,8 +70,8 @@ M6〜M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあ�
   - ねらい: Kubernetes の状態はすべて etcd にある、という仕組みの理解。
   - 手順: `scripts/etcd-backup.ps1` を作る（スナップショットを `%USERPROFILE%\.talos-homelab\backup\` に日付付きで保存、14日より古いものを消す）→ [runbook 4.2](runbook.md#42-etcd-から復元する-2026-11-30) の復元を実際に通す。
   - 完了: スナップショットができ、復元したクラスタで `kubectl get pods -A` が元どおり。runbook の 4章を ✅ にする。
-- [x] **手順11 仕上げと作り直し訓練**（2026-11-30: reset から全部 Ready まで約20分、[runbook 5](runbook.md#5-作り直すゼロから同じ状態へ-2026-11-30約20分)。素の reset はブート領域まで消すので STATE・EPHEMERAL・u-local-path だけを消す、IP が DHCP に変わる、kubelet の CSR を手で承認、が詰まった所）
-  - 手順: `talosctl reset` → [runbook 5](runbook.md#5-作り直すゼロから同じ状態へ-2026-11-30約20分) の手順で作り直す。詰まった所を runbook と Wiki に書く。README のチェックリストを更新。
+- [x] **手順11 仕上げと作り直し訓練**（2026-11-30: reset から全部 Ready まで約20分、[runbook 5](runbook.md#5-作り直すゼロから同じ状態へ-2026-12-01-データ込み約20分半)。素の reset はブート領域まで消すので STATE・EPHEMERAL・u-local-path だけを消す、IP が DHCP に変わる、kubelet の CSR を手で承認、が詰まった所）
+  - 手順: `talosctl reset` → [runbook 5](runbook.md#5-作り直すゼロから同じ状態へ-2026-12-01-データ込み約20分半) の手順で作り直す。詰まった所を runbook と Wiki に書く。README のチェックリストを更新。
   - 完了: [design.md の検証](design.md#検証方法最後に通しで確かめる)が全部通る。作り直しにかかった時間を runbook に書く。
 
 ### M2 運用の自動化
@@ -131,7 +131,7 @@ M6〜M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあ�
 - [x] **M5-1 CloudNativePG**（2026-12-01 完了。CNPG 1.30.2 ＋ Barman Cloud プラグイン v0.16.0。DB は Gatus v5.38.0 の `gatus-db`。毎日 20:00 にバックアップ。**時点指定の復元（PITR）の訓練に成功**。[runbook 9.2](runbook.md#92-cloudnativepg-の時点指定の復元)）
 - [x] **M5-2 Velero**（2026-12-01 完了。Velero 1.18.2 ＋ Kopia。`sample-daily` を毎日 20:30、保持7日。namespace を消して戻すとデータの sha が一致。**local-path の PV は hostPath 型で Velero が黙って飛ばす**ので、StorageClass を `defaultVolumeType: local` にした。メモリ上限は 192Mi で OOMKilled → 384Mi。[runbook 9.3](runbook.md#93-velero-の復元)）
   - 記録: [Wiki data](../.claude/wiki/raw/2026-12-01-data.md)
-- [ ] **M5-3 作り直し訓練（データ込み）**（**実施中**。結果は親が runbook 5 と合わせて書く）
+- [x] **M5-3 作り直し訓練（データ込み）**（2026-12-01 完了。reset から全 15 段 Ready まで約18分半、データが戻るまで約20分半。sample のメモは Velero から、Gatus の DB は Git の `bootstrap.recovery` で S3 から自動で戻った。[runbook 5](runbook.md#5-作り直すゼロから同じ状態へ-2026-12-01-データ込み約20分半)、[Wiki](../.claude/wiki/raw/2026-12-01-rebuild.md)）
   - 完了の条件: `talosctl reset` から作り直し、Velero と CNPG から戻してアプリのデータが揃う。かかった時間を runbook に書く。
 
 ### M6 家の外から

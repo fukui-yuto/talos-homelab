@@ -162,9 +162,21 @@ EPHEMERAL（`/var`）を消してもユーザーボリューム `local-path`（P
 
 Velero（Kopia）が毎日 20:30 に namespace 単位で S3（この PC）へ取り、DB は CloudNativePG が 20:00 に取る。取り方と戻し方は [9 章](#9-データとバックアップm5)。
 
-## 5. 作り直す（ゼロから同じ状態へ） ✅（2026-11-30、約20分）
+## 5. 作り直す（ゼロから同じ状態へ） ✅（2026-12-01 データ込み、約20分半）
 
-学習の目的は「壊して作り直せる」こと。2026-11-30 に通しで成功した手順（reset から全部 Ready まで約20分。うち IP を探すのに約10分かかった）。
+学習の目的は「壊して作り直せる」こと。2026-11-30 に通しで成功し、2026-12-01 にデータ込みでもう一度通した（M5-3）。
+
+| 手順 | 2026-12-01 の時間 |
+|---|---|
+| 事前（目印・Velero と CNPG の手動バックアップ・etcd スナップショット） | 約4分 |
+| reset → DHCP の IP 探し | 約8分（`.13` を探索から外していた無駄。DHCP が `.13` を返すこともある） |
+| apply-config → bootstrap → ノード Ready | 約2分 |
+| Gateway API の CRD と Cilium | 約1分 |
+| Flux の投入（sops-age、flux-system の apply 2回、deploy key） | 約1.5分 |
+| 全 15 段が Ready | 約7分 |
+| sample を Velero で戻す | 約1.5分 |
+
+**作り直す前に**: PC の S3 サーバー（9.1）が動いていること、Velero と CNPG の手動バックアップが completed であること、Gatus の DB の世代（下の 7）を1つ進めて push してあること。
 
 1. **消す**: STATE（machine config）・EPHEMERAL（`/var`・etcd・イメージ）・`u-local-path`（PVC のデータ）だけを消す。インストール済みの Talos とブート領域は残るので、USB なしでメンテナンスモードで起動し直す。
    ```powershell
@@ -173,14 +185,20 @@ Velero（Kopia）が毎日 20:30 に namespace 単位で S3（この PC）へ取
    - **素の `talosctl reset` は使わない**: 既定の `--wipe-mode all` はディスク全体（ブート領域も）を消すので、USB の ISO を挿さないと起動しなくなる（[talos/README.md](../talos/README.md#image-factory)。抜き忘れに注意: [Wiki](../.claude/wiki/patterns/talos-usb-halt-if-installed.md)）。
    - **IP が変わる**: STATE を消すと固定 IP の設定も消えるので、メンテナンスモードでは DHCP のアドレスになる（2026-11-30 は `192.168.210.96`）。ARP の表は古い値が残っていて当てにならないので、ポート 50000 を探す:
      ```powershell
+     # .13 も含めて探す。証明書が unknown authority で返るならメンテナンスモード
      1..254 | ForEach-Object -Parallel { $ip="192.168.210.$_"; $c=New-Object Net.Sockets.TcpClient; try { if($c.ConnectAsync($ip,50000).Wait(800) -and $c.Connected){ $ip } } catch {} finally { $c.Dispose() } } -ThrottleLimit 64
      ```
-2. **設定を入れる**: `.\scripts\gen-config.ps1` → `talosctl apply-config --insecure -n <DHCP の IP> -e <DHCP の IP> --file $HOME\.talos-homelab\controlplane.yaml`。適用すると固定 IP（.13）に戻るので、以降は .13 で `bootstrap` → `kubeconfig`（[talos/README.md](../talos/README.md#設定の生成と適用)）。
-3. **Cilium と CRD**: [Cilium の README](../kubernetes/infrastructure/controllers/cilium/README.md#初回手動のインストール) のとおり helm で入れる（Flux より前に CNI が要る）。
+2. **設定を入れる**: `.\scripts\gen-config.ps1`（talos/patches/ の logging・user-namespaces 込みで作り直してよい） → `talosctl apply-config --insecure -n <DHCP の IP> -e <DHCP の IP> --file $HOME\.talos-homelab\controlplane.yaml`。適用すると固定 IP（.13）に戻るので、以降は .13 で `bootstrap` → `kubeconfig`（[talos/README.md](../talos/README.md#設定の生成と適用)）。
+3. **Cilium と CRD**: Gateway API の CRD（v1.6.3）を先に入れてから、[Cilium の README](../kubernetes/infrastructure/controllers/cilium/README.md#初回手動のインストール) のとおり helm で入れる（Flux より前に CNI が要る）。
    - `kubectl exec` / `logs` が `remote error: tls: internal error` になるのは、kubelet の serving 証明書の CSR が未承認だから。承認する仕組み（kubelet-serving-cert-approver）は Flux が後で入れるので、それまでは手で承認する: `kubectl get csr -o name | ForEach-Object { kubectl certificate approve $_ }`
 4. **Flux**: 下の 5.1
-5. **待つ**: `flux get kustomizations -A` が全部 Ready になるまで（2026-11-30 は約3分）。`kubectl get pods -A` で全部 Running を確かめる
+5. **待つ**: `flux get kustomizations -A` が全部 Ready になるまで（2026-12-01 は全 15 段で約7分）。`kubectl get pods -A` で全部 Running を確かめる
 6. **PC 側**: 名前解決と CA の信頼（6 章）。CA は作り直すと別物になるので入れ直す
+7. **データを戻す**:
+   - **Gatus の DB（CNPG）**: 何もしなくてよい。`kubernetes/data/configs/gatus/cluster.yaml` は `bootstrap.recovery` で、Flux が適用すると S3 から戻る。読む元は `externalClusters` の `serverName`、書く先はプラグインの `serverName`（例: 読む元 `gatus-db` → 書く先 `gatus-db-g2`）。**作り直すたびに両方を1世代進めてから push する**（空の DB が古い世代の WAL のアーカイブに書いて衝突するのを防ぐ）。S3 に何も無い最初の1回だけは `initdb`。
+   - **sample（Velero）**: 9.3 のとおり `flux suspend ks apps` → namespace sample を消す → Restore → `flux resume ks apps`。新しいクラスタでも Velero は S3 の古い Backup を自動で読む。restore helper の initContainer は既定で requests が付くので、requests 必須の VAP に拒否されない。
+   - Git Bash から `kubectl exec` にパスを渡すときは `MSYS_NO_PATHCONV=1` を付ける。
+8. **確かめる**: `.\scripts\cluster-status.ps1 -Fast` が「すべて正常」（2026-12-01: Flux 44 件同期、Pod 48 個正常、PVC 8 個 Bound、アラートは Watchdog のみ、Prometheus のターゲット 26 件 up）
 
 ### 5.1 Flux を入れ直す ✅（2026-11-30、PAT なし）
 
@@ -326,6 +344,8 @@ Talos ではコントロールプレーンの一部（etcd・scheduler・control
 - PC が寝ている間は、WAL は DB の側に溜まる。毎日のバックアップは PC が起きている 20:00（CNPG）/ 20:30（Velero）JST が前提。作り直し訓練の前に、S3 のタスクが動いているか確かめる。
 
 ### 9.2 CloudNativePG の時点指定の復元
+作り直したときの自動の復元は 5 章の手順7。ここは「ある時点に戻したい」ときの手順。
+
 1. `gatus` namespace に新しい名前の Cluster を作る（ObjectStore は `gatus-store`、serverName は元の Cluster 名 `gatus-db`）。
 
 ```yaml

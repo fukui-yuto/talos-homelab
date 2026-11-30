@@ -275,7 +275,7 @@ flowchart LR
 | PVC | Velero 1.18.2（Kopia のファイル単位）。`sample-daily` が毎日 20:30、保持7日。namespace を消して戻し、データの sha が一致 | ✅ |
 | 監視 | Gatus が「バックアップ先の S3（PC）」を監視 | ✅ |
 | 制約 | PC が寝ていると取れない。WAL は DB 側に溜まる。S3 のデータも同じ家の中にあるので、災害には耐えない | — |
-| 方針 | 「同じ SSD にバックアップを置かない」「戻せることを訓練で確かめるまでバックアップとは呼ばない」。データ込みの作り直し訓練（M5-3）は実施中 | — |
+| 方針 | 「同じ SSD にバックアップを置かない」「戻せることを訓練で確かめるまでバックアップとは呼ばない」。データ込みの作り直し訓練（M5-3）で、Velero と CNPG から戻せることを確かめた（2026-12-01、約20分半） | — |
 
 ### 4.6 観測（メトリクス・ログ・トレース）
 
@@ -432,7 +432,7 @@ M1 の決定は [design.md](design.md#決定事項理由つき)。ここでは�
 | Renovate の Dependency Dashboard | 動作の確認と、PR のマージ→反映 | push が落ち着いたとき |
 | Discord への切り替え | Webhook を作り `scripts/set-discord-webhook.ps1` | ユーザーの操作 |
 | Tailscale（M6） | OAuth クライアントの作成と、実機への導入 | ユーザーの操作 |
-| データ込みの作り直し訓練（M5-3） | 実施中 | — |
+| データ込みの作り直し訓練（M5-3） | 済（2026-12-01、約20分半） | — |
 | チャートの OCI への移行 | cert-manager・kube-prometheus-stack が候補 | 余裕のあるとき |
 | Flux Operator・ExternalAuth | 未実施 | 任意 |
 | Trivy の Critical 1件 | libxml2 の修正版待ち | 継続 |
