@@ -22,6 +22,24 @@ spec:
   type: Declarative
   declarative:
     modelConfig: default-model-config
+    # ai 名前空間は restricted なので、エージェントの Pod にも明示する（CRD に priorityClassName は無い）
+    deployment:
+      podSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 384Mi
     systemMessage: |
       あなたは Kubernetes クラスタの状態を調べて日本語で答えるアシスタントです。
       - 質問に答えるために、必ずツールで実際の状態を確かめてから答えます。推測で答えません。
