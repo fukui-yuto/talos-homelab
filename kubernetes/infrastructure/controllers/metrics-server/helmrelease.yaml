@@ -14,3 +14,14 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: metrics-server
+  values:
+    # 優先度はチャートの既定（system-cluster-critical）のまま。HPA と kubectl top が頼るので基盤より上に置く。
+    # requests・limits（実測は 2026-12-01、作り直し後 約1時間の Prometheus: 平均 21Mi・最大 23Mi、CPU 3〜4m）。
+    # チャートの既定（100m・200Mi）は実測の 10 倍近いので下げる。memory は Pod の数に比例して増えるので
+    # limits は 128Mi。CPU は requests だけで limits は付けない（スロットリングを避ける）。
+    resources:
+      requests:
+        cpu: 20m
+        memory: 32Mi
+      limits:
+        memory: 128Mi

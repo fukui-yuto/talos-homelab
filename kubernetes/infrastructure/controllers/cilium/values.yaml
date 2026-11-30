@@ -20,9 +20,57 @@ cgroup:
     enabled: false
   hostRoot: /sys/fs/cgroup
 
+# requests・limits（実測は 2026-12-01、作り直し後 約1時間の Prometheus の最大と平均、kubectl top）。
+# 決め方: memory の requests は常用値、limits は最大の 2 倍を目安（最低 64Mi）。
+# CPU は requests だけで limits は付けない（CFS のスロットリングで遅延が出るのを避ける。空きがあれば使わせる）。
+# 優先度: agent・envoy は system-node-critical、operator は system-cluster-critical（チャートの既定のまま）。
+#
+# agent: 実測 平均 321Mi・最大 357Mi、CPU 平均 44m。CNI が OOM で落ちると全 Pod の通信が止まるので
+# limits は最大の約 3 倍に広げる（エンドポイント・ID・Hubble のフローのバッファで増える）。
+resources:
+  requests:
+    cpu: 100m
+    memory: 320Mi
+  limits:
+    memory: 1Gi
+# agent の init コンテナ（config・apply-sysctl-overwrites・mount-bpf-fs・clean-cilium-state・install-cni-binaries）。
+# すぐ終わるので実測できない。落ちると agent が起動しないので limits は広めにする。
+initResources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 256Mi
+# install-cni-binaries だけはこちらの値を使う（チャートの既定は CPU の limits 1・memory 1Gi）。
+# ほかと同じく CPU の limits は外す（null でチャートの既定の値を消す）。
+cni:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: null
+      memory: 256Mi
+
+# Gateway API の入口（envoy）。実測 平均 18Mi・最大 19Mi、CPU 4m。listener が増えると増えるので 128Mi。
+envoy:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
 # ノード 1 台なので operator も 1 つ
 operator:
   replicas: 1
+  # 実測 平均 47Mi・最大 80Mi、CPU 6m
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 160Mi
   # operator の metrics（9963）と、取得用の Service を出す。ServiceMonitor はチャートに作らせず
   # kubernetes/monitoring/configs/scrape/ に置く（Cilium は ServiceMonitor の CRD より先に入るため）
   prometheus:
@@ -48,10 +96,34 @@ gatewayAPI:
 
 hubble:
   enabled: true
+  # relay: 実測 平均 13Mi・最大 14Mi、CPU 1m
   relay:
     enabled: true
+    priorityClassName: homelab-infra
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi
+      limits:
+        memory: 64Mi
+  # ui: frontend（nginx）実測 最大 8Mi、backend 最大 9Mi。backend は画面でフローを流すと増えるので 128Mi
   ui:
     enabled: true
+    priorityClassName: homelab-infra
+    frontend:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          memory: 64Mi
+    backend:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          memory: 128Mi
   # Hubble の metrics（9965、Service hubble-metrics）。Grafana の Hubble のダッシュボードが使うものだけ。
   # 名前空間別のダッシュボードは source_namespace・destination_namespace のラベルと、
   # source・destination（ワークロード名）を使う。L7（http）は L7 のポリシーが無いと出ないので入れない。

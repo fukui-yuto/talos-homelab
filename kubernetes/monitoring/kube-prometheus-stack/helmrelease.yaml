@@ -33,8 +33,23 @@ spec:
     kubeProxy:
       enabled: false
 
+    # requests・limits と優先度（alertmanager 以外）。実測は 2026-12-01、作り直し後 約1時間の Prometheus の
+    # 最大・平均（max_over_time / avg_over_time の container_memory_working_set_bytes）と kubectl top。
+    # memory の requests は常用値、limits は最大の 2 倍を目安（最低 64Mi）。CPU は requests だけで
+    # limits は付けない（CFS のスロットリングで scrape や画面が遅れるのを避ける。空きがあれば使わせる）。
+    # 優先度はすべて homelab-infra（kubernetes/infrastructure/controllers/priorityclasses/）。
     prometheus:
       prometheusSpec:
+        priorityClassName: homelab-infra
+        # 実測 平均 363Mi・最大 431Mi（head の系列 約9.4万）、CPU 平均 24m。
+        # 起動時の WAL の再生と、ServiceMonitor が増えたときの系列の増加で一時的に大きく増えるので、
+        # limits は最大の約 4.5 倍にする。CPU は 2 時間ごとの compaction とルールの評価の分を見て 50m。
+        resources:
+          requests:
+            cpu: 50m
+            memory: 384Mi
+          limits:
+            memory: 2Gi
         retention: 10d
         retentionSize: 18GB
         # どの名前空間の ServiceMonitor / PodMonitor / Rule も拾う（Helm のラベルを要求しない）
@@ -117,7 +132,62 @@ spec:
                 requests:
                   storage: 1Gi
 
+    prometheusOperator:
+      priorityClassName: homelab-infra
+      # operator: 実測 平均 24Mi・最大 27Mi、CPU 平均 4m。CR・Secret・ConfigMap をキャッシュするので 128Mi
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
+      # Prometheus と Alertmanager の Pod に operator が足す config-reloader（init-config-reloader も同じ値）。
+      # 実測 平均 12〜14Mi・最大 15〜16Mi、CPU 1m 未満
+      prometheusConfigReloader:
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 64Mi
+      # install・upgrade のときに webhook の証明書を作る Job（kube-webhook-certgen。実測できないので広め）
+      admissionWebhooks:
+        patch:
+          priorityClassName: homelab-infra
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+
+    # node-exporter: 実測 平均 10Mi・最大 12Mi、CPU 平均 4m
+    prometheus-node-exporter:
+      priorityClassName: homelab-infra
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          memory: 64Mi
+
     grafana:
+      priorityClassName: homelab-infra
+      # grafana: 実測 平均 282Mi・最大 331Mi、CPU 平均 18m・最大 48m（重いダッシュボードを開くと増える）
+      resources:
+        requests:
+          cpu: 20m
+          memory: 288Mi
+        limits:
+          memory: 640Mi
+      # PVC の持ち主を直す init コンテナ（busybox の chown。すぐ終わるので実測できない）
+      initChownData:
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 64Mi
       admin:
         existingSecret: grafana-admin
         userKey: admin-user
@@ -133,6 +203,13 @@ spec:
       # ダッシュボードは Git（kubernetes/monitoring/dashboards/）の ConfigMap からサイドカーが読み込む。
       # ConfigMap の注釈 grafana_folder の値をフォルダにする。このチャートの既定のダッシュボードは「Kubernetes」へ。
       sidecar:
+        # 2 つのサイドカー（dashboards・datasources）で共通。実測 平均 77〜79Mi・最大 80Mi、CPU 1m
+        resources:
+          requests:
+            cpu: 10m
+            memory: 80Mi
+          limits:
+            memory: 160Mi
         dashboards:
           folderAnnotation: grafana_folder
           annotations:
@@ -162,6 +239,14 @@ spec:
     # 変えた所: Alert・Provider の版を v1beta3（Flux 2.10 で非推奨）→ v1。
     # image.toolkit.fluxcd.io（画像の自動更新）は今は入れていないが、kube-state-metrics は CRD を見て有るものだけ読むので残す。
     kube-state-metrics:
+      priorityClassName: homelab-infra
+      # 実測 平均 20Mi・最大 29Mi、CPU 2〜3m。オブジェクトの数（Flux の CR も読む）に比例して増えるので 128Mi
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
       rbac:
         extraRules:
           - apiGroups:

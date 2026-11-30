@@ -1,0 +1,27 @@
+# 1台構成でメモリが足りなくなったとき、基盤より先にアプリを追い出すための優先度。
+#   system-node-critical    2000001000  Cilium agent・envoy（Kubernetes の組み込み。変えない）
+#   system-cluster-critical 2000000000  Cilium operator・CoreDNS・metrics-server・Flux の一部（組み込み）
+#   homelab-infra              1000000  基盤（cert-manager・監視・local-path・hubble・headlamp など）
+#   homelab-apps                  1000  アプリ（sample など）
+#   （指定なし）                     0  globalDefault は付けない。新しいものは必ずどちらかを付ける
+# 注意: kubelet の追い出し（node-pressure eviction）は、まず「使用量が requests を超えているか」で並べ、
+# 次に優先度で並べる。優先度だけでは守れないので、requests を実測に合わせて付けることとセットで効く。
+# カーネルの OOM killer は優先度を見ない（QoS と requests に対する使用量で決まる）。
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: homelab-infra
+value: 1000000
+globalDefault: false
+preemptionPolicy: PreemptLowerPriority
+description: "ホームラボの基盤（証明書・監視・ストレージ・Hubble・Headlamp）。アプリより後に追い出す。"
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: homelab-apps
+value: 1000
+globalDefault: false
+# アプリが入りきらないとき、優先度の指定がまだ無い Pod（0）を押しのけて割り込まないようにする
+preemptionPolicy: Never
+description: "ホームラボのアプリ（sample など）。メモリが足りないときは基盤より先に追い出す。"

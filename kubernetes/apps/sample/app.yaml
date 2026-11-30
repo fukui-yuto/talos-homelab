@@ -65,6 +65,8 @@ spec:
       labels:
         app: sample
     spec:
+      # アプリの優先度。メモリが足りないときは基盤（homelab-infra）より先に追い出される
+      priorityClassName: homelab-apps
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
@@ -87,6 +89,7 @@ spec:
           readinessProbe:
             tcpSocket:
               port: http
+          # 実測（2026-12-01）: 最大 4Mi・CPU 1m 未満。今の値で十分。CPU の limits は付けない（スロットリングを避ける）
           resources:
             requests:
               cpu: 10m

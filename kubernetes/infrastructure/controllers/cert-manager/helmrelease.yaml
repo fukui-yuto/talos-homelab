@@ -18,6 +18,43 @@ spec:
     crds:
       enabled: true
       keep: true
+    # requests・limits（実測は 2026-12-01、作り直し後 約1時間の Prometheus の最大と平均）。
+    # memory の requests は常用値、limits は最大の 2 倍以上（最低 64Mi）。controller と cainjector は
+    # Secret・Certificate をキャッシュするので、数が増えても落ちないよう 128Mi にする。
+    # CPU は requests だけで limits は付けない（スロットリングを避ける）。
+    global:
+      priorityClassName: homelab-infra
+    # controller: 平均 27Mi・最大 32Mi、CPU 1〜2m
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+    # cainjector: 平均 36Mi・最大 45Mi、CPU 1m
+    cainjector:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 48Mi
+        limits:
+          memory: 128Mi
+    # webhook: 平均 12Mi・最大 13Mi、CPU 1m
+    webhook:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          memory: 64Mi
+    # install・upgrade のときだけ動く確認用の Job（実測できないので広め）
+    startupapicheck:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
     # Gateway の listener から証明書を作る（Gateway API の CRD は先に入っている）
     config:
       apiVersion: controller.config.cert-manager.io/v1alpha1

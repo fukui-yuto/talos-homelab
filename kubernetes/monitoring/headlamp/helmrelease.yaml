@@ -90,12 +90,14 @@ spec:
       capabilities:
         drop: ["ALL"]
 
+    # 実測（2026-12-01）: 平均 13Mi・最大 17Mi。今の値で十分なので変えない
     resources:
       requests:
         cpu: 20m
         memory: 64Mi
       limits:
         memory: 256Mi
+    priorityClassName: homelab-infra
 
     httpRoute:
       enabled: true

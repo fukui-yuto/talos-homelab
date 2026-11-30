@@ -37,3 +37,25 @@ patches:
         name: local-path-storage
         labels:
           pod-security.kubernetes.io/enforce: privileged
+  # 優先度と requests・limits（vendor のファイルは編集しない）。
+  # 実測（2026-12-01、作り直し後 約1時間の Prometheus）: 平均 11Mi・最大 13Mi、CPU 1〜2m。
+  # memory の limits は最大の 2 倍の目安に最低 64Mi。CPU は requests だけで limits は付けない（スロットリングを避ける）。
+  # PVC を作るときだけ動く helper-pod（ConfigMap の helperPod.yaml、system-node-critical）は vendor の既定のまま。
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: local-path-provisioner
+        namespace: local-path-storage
+      spec:
+        template:
+          spec:
+            priorityClassName: homelab-infra
+            containers:
+              - name: local-path-provisioner
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 16Mi
+                  limits:
+                    memory: 64Mi

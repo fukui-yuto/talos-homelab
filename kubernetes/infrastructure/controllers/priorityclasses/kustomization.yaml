@@ -1,0 +1,5 @@
+# 優先度（PriorityClass）。ほかのコントローラーより先に作られるよう controllers に置く。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - priorityclasses.yaml
