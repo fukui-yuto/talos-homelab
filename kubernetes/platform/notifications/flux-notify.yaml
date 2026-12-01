@@ -38,3 +38,26 @@ spec:
     - kind: HelmRelease
       name: "*"
       namespace: kube-system
+    # HelmRelease は namespace ごとに書く必要がある（"*" は Alert と同じ namespace だけ）。
+    # HelmRelease を置く namespace を増やしたらここにも足す。
+    - kind: HelmRelease
+      name: "*"
+      namespace: cnpg-system
+    - kind: HelmRelease
+      name: "*"
+      namespace: kyverno
+    - kind: HelmRelease
+      name: "*"
+      namespace: obi
+    - kind: HelmRelease
+      name: "*"
+      namespace: observability
+    - kind: HelmRelease
+      name: "*"
+      namespace: tetragon
+    - kind: HelmRelease
+      name: "*"
+      namespace: trivy-system
+    - kind: HelmRelease
+      name: "*"
+      namespace: velero

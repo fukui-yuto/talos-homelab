@@ -148,6 +148,13 @@ M7・M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあ�
 - [x] **M8-2 kagent**（2026-12-01 試して**外した**。kagent 0.10.7 ＋ Ollama の 4B モデルでは、1回の質問に 267〜503 秒かかり、Pod の一覧を呼ばずに終わるなど答えが浅く実用にならなかった。kagent・内蔵 PostgreSQL・クラスタ内の MCP サーバーを消した。[Wiki: kagent-small-model](../.claude/wiki/patterns/kagent-small-model.md)）
 - [x] **M8-3 Ollama（CPU・任意）**（2026-12-01 完了。Ollama 0.40.18。qwen3:4b は 6〜8 トークン/秒・Pod のメモリ最大 4.1GiB、llama3.2:3b は 9.5 トークン/秒・3.0GiB。上限 6GiB。手で対話するなら使える。[Wiki: ollama-cpu-e2](../.claude/wiki/patterns/ollama-cpu-e2.md)）
 
+### 作り込み（M1〜M8 のあとの点検で見つけた穴、2026-12-01）
+
+- [x] **気づく仕組み**: Velero・CNPG のバックアップの失敗と古さ（26時間）のアラート8件、Loki の ruler で kernel ログの NVMe・I/O エラーを拾うアラート2件。CNPG はプラグイン方式なのでバックアップ時刻は `barman_cloud_cloudnative_pg_io_*` を見る（コア版のメトリクスは 0 のまま）。[Wiki](../.claude/wiki/patterns/cnpg-plugin-backup-metrics.md)
+- [x] **通知をスマホへ**: webhook-sink をやめ、クラスタ内の ntfy（`https://ntfy.home.arpa`）に Alertmanager・Flux・Gatus・PC のバックアップの4経路を集めた。4経路とも届くことを確かめた。Flux の Alert が HelmRelease を4つの namespace しか見ていなかったので7つ足した。[runbook 10.2](runbook.md#102-通知)
+- [x] **バックアップの2つ目の写し**: S3 と etcd を別の物理ディスク（`I:`）へ毎日写す。[runbook 9.1.1](runbook.md#911-別のディスクへの写し)。PC ごと失う災害には効かない（家の外の写しは未実施）。
+- [x] **イメージのダイジェスト固定**: 自分で書く image を `tag@sha256` にした。Renovate の kubernetes manager が既定で無効で `image:` 行を更新していなかったので有効にし、`pinDigests` を付けた。ダイジェストの無い Pod は VAP `homelab-image-digest`（Warn＋Audit）で見せる。チャートが作る Pod（51個中43個）はまだダイジェストが無い。
+
 ### 継続して行うこと
 
 - [ ] **毎月**: Renovate の PR の消化、Kubernetes・Talos・Cilium・Flux のリリースノートを読み、この文書の「動向」表を更新。サポート切れの版（Kubernetes 1.35 は 2027-02-28 まで）に注意。

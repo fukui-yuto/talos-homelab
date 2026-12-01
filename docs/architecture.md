@@ -58,7 +58,7 @@ flowchart LR
     direction TB
     gh["🐙 GitHub<br/>talos-homelab（公開）"]
     renovate["🤖 Renovate"]
-    sink["📥 通知の受け口<br/>（クラスタ内）"]
+    sink["📱 ntfy<br/>（クラスタ内 → スマホ）"]
   end
 
   browser -- "名前を引く" --> dns
@@ -107,7 +107,7 @@ flowchart TB
   L5["<b>守り</b> 🟢 導入済み<br/>Pod Security・NetworkPolicy・VAP/MAP・Kyverno・Trivy Operator・Tetragon"]
   L4["<b>観測</b> 🟢 導入済み<br/>Prometheus・Alertmanager・Grafana ／ Alloy・Loki・Tempo・OBI"]
   L3["<b>入口と名前</b> 🟢 導入済み<br/>Gateway API（Cilium）・cert-manager（自己署名 CA）・CoreDNS（LAN 向け）"]
-  L2["<b>GitOps</b> 🟢 導入済み<br/>Flux（SOPS で復号）・Renovate（Actions）・通知（クラスタ内の受け口）"]
+  L2["<b>GitOps</b> 🟢 導入済み<br/>Flux（SOPS で復号）・Renovate（Actions）・通知（クラスタ内の ntfy → スマホ）"]
   L1["<b>ネットワークと保存</b> 🟢 導入済み<br/>Cilium（kube-proxy 置換・LB-IPAM＋L2・Hubble）・local-path（約730GiB）"]
   L0["<b>OS</b> 🟢 導入済み<br/>Talos 1.14 ／ Kubernetes 1.37（Image Factory）"]
   HW["<b>機材</b> 🟢<br/>BOSGAME E2 ／ Ryzen 5 3550H ／ メモリ 32GB ／ NVMe 1TB"]
@@ -183,7 +183,7 @@ flowchart LR
 | `headlamp` | クラスタの画面。既定拒否の NetworkPolicy あり | restricted |
 | `observability` | Loki・Alloy・Tempo。OBI は eBPF のため専用の namespace を privileged にして分けてある | restricted（OBI の namespace は privileged） |
 | `kyverno` / `trivy-system` / `tetragon` | ポリシー / 脆弱性の走査 / 実行時の監視 | restricted / restricted / privileged（eBPF） |
-| `dns` / `notifications` | LAN 向け CoreDNS / Flux・Alertmanager の通知の受け口 | restricted |
+| `dns` / `notifications` | LAN 向け CoreDNS / 通知の ntfy（Flux・Alertmanager・Gatus・PC のバックアップから） | restricted |
 | `cnpg-system` / `velero` / `gatus` | DB のオペレーター / PVC のバックアップ / Gatus と `gatus-db` | restricted（`velero` は node-agent が hostPath を読むため privileged） |
 | `ai` | Ollama、MCP 用の読み取り専用 ServiceAccount | restricted |
 | `sample` | メモ帳。既定拒否の NetworkPolicy あり | restricted |
@@ -224,7 +224,7 @@ Pod Security の値は各 `namespace.yaml` のラベルが正で、特権が要�
 | GitOps | Flux 2.10.1。`kubernetes/clusters/homelab/` が入口（3.3 の図） | ✅ |
 | 外部マニフェスト | Flux が GitHub から取りに行くと取得で固まった。`scripts/vendor-remote.sh` で `vendor/` に取り込む（Gateway API の CRD・local-path） | ✅ |
 | チャートの取得 | cert-manager と kube-prometheus-stack は公式の OCI（`OCIRepository` の `ref.tag` ＋ `chartRef`、2026-12-01 に移行）。それ以外は HelmRepository（Cilium は CNI の根幹なので急がない。metrics-server・headlamp は OCI 配布が無い） | ✅ |
-| 通知 | Flux の Provider/Alert（v1）と Alertmanager の receiver。送り先はクラスタ内の受け口（`notifications/webhook-sink`、[runbook 10.2](runbook.md#102-通知)） | ✅ |
+| 通知 | Flux の Provider/Alert（v1）と Alertmanager の receiver。送り先はクラスタ内の ntfy（`https://ntfy.home.arpa`、トピック4つ）。スマホの ntfy アプリで受ける（家の Wi-Fi の中だけ）。[runbook 10.2](runbook.md#102-通知) | ✅ |
 | 版の更新 | Renovate を GitHub Actions で自前実行（毎週）。公開から7日未満の版は待つ（`minimumReleaseAge`）。Actions の `GITHUB_TOKEN` の PR では他の workflow が自動で走らない | ✅ |
 | 鍵 | Flux は読み取り専用の Deploy Key（自前の SSH 鍵。PAT を使わない） | ✅ |
 
@@ -310,7 +310,7 @@ flowchart LR
 | 比較 | VictoriaLogs と実測で比べ、Grafana にそのまま繋がり derivedFields が標準な Loki を採用（VictoriaLogs は削除。[Wiki](../.claude/wiki/patterns/loki-vs-victorialogs.md)） | ✅ |
 | トレース | OBI v1.0.0（eBPF、チャート 0.16.4）→ Tempo（チャート 3.2.1）。対象は Gatus（`GET /health`、`SELECT`/`INSERT`）。busybox の httpd は fork 型でスパンが出ない | ✅ |
 | ネットワーク観測 | Hubble（`hubble observe` と Grafana のダッシュボード） | ✅ |
-| アラート | Alertmanager → 通知。ディスク（/var・local-path）、証明書の期限、Flux の失敗など。平常時に鳴るのは Watchdog だけ | ✅ |
+| アラート | Alertmanager → 通知。ディスク（/var・local-path）、証明書の期限、Velero・CNPG のバックアップの失敗と古さ、kernel ログの NVMe・I/O エラー（Loki の ruler）。Flux の失敗は Flux の通知で扱う。平常時に鳴るのは Watchdog だけ | ✅ |
 | 画面 | Grafana と Headlamp ＋ Flux プラグイン（`https://headlamp.home.arpa`）。ダッシュボードは ConfigMap でラベル `grafana_dashboard: "1"`。values の ConfigMap には `reconcile.fluxcd.io/watch: Enabled` | ✅ |
 | 状態の要約 | `scripts/cluster-status.ps1`（Talos・ノード・Flux・Pod・アラート・証明書・etcd バックアップを1回で） | ✅ |
 

@@ -29,3 +29,4 @@
 - 2026-12-01: Renovate PR #1（Gateway API v1.7.0）をマージ。保存済みの CRD の版と Cilium のビルド版で互換を確かめた。vendor-remote.sh を kubectl でも動き、失敗しても既存のファイルを壊さない形に（raw 2026-12-01-gateway-api-1.7）。
 - 2026-12-01: cert-manager と kube-prometheus-stack のチャートを OCI（OCIRepository＋chartRef）に移行。cluster-status.ps1 の Job の Pod の誤検知を直した（raw 2026-12-01-gateway-api-1.7）。
 - 2026-12-01: ユーザーの判断で M6 Tailscale・Discord への切り替え・HPA の 0 台を不要として削除（マニフェスト・スクリプト・文書）。
+- 2026-12-01: 点検して作り込み4件（バックアップ・NVMe のアラート、ntfy でスマホへ、バックアップの別ディスクへの写し、ダイジェスト固定）。4経路の通知が届くことを確かめた。Flux の Alert の HelmRelease の namespace の抜けを直した（raw 2026-12-01-hardening2）。

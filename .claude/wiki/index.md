@@ -24,6 +24,9 @@ WikiSkillループ: raw/（生ログ）→ patterns/（パターン）→ ../ski
 | [renovate-actions-repository-changed](patterns/renovate-actions-repository-changed.md) | 失敗 | Actions の Renovate が repository-changed で中断し、PR も Issue もできない | 実は commit status の権限（statuses: write）不足。Renovate がそれを repository-changed と報告する | permissions に statuses: write。調べるときは logLevel=debug で手動実行 |
 | [flux-operator-resourceset](patterns/flux-operator-resourceset.md) | 実験 | Flux Operator を今の bootstrap 方式の Flux に干渉させずに試したい | FluxInstance を作ると既存の Flux を管理下に置く | 別 namespace に入れ FluxInstance は作らず ResourceSet だけ試す。CRD は手で消す |
 | [flux-chartref-migration](patterns/flux-chartref-migration.md) | 手順 | HelmRelease を OCI（chartRef）に替えたい。dry-run が「either chart or chartRef must be set」 | クライアント側の apply は既存の chart を消さない | server-side apply（kustomize-controller）で dry-run。版は据え置きで替える |
+| [cnpg-plugin-backup-metrics](patterns/cnpg-plugin-backup-metrics.md) | 失敗 | CNPG のバックアップの古さのアラートが常に鳴る | プラグイン方式ではコア版のメトリクスが 0 のまま | `barman_cloud_cloudnative_pg_io_*` を見る |
+| [flux-alert-helmrelease-namespace](patterns/flux-alert-helmrelease-namespace.md) | 失敗 | 一部の HelmRelease の失敗が通知されない | Alert の `name: "*"` は Alert と同じ namespace だけ | HelmRelease を置く namespace ごとに書く |
+| [renovate-kubernetes-manager-disabled](patterns/renovate-kubernetes-manager-disabled.md) | 失敗 | 素のマニフェストの image: 行に更新 PR が来ない | kubernetes manager の対象ファイルの既定が空 | managerFilePatterns と pinDigests を設定 |
 
 ## 生ログ（raw/）
 
@@ -48,3 +51,4 @@ WikiSkillループ: raw/（生ログ）→ patterns/（パターン）→ ../ski
 | 2026-12-01 | [finish](raw/2026-12-01-finish.md) | 取りまとめと仕上げ（vendor 化の残り、ダッシュボードの誤検知、Renovate の権限） |
 | 2026-12-01 | [gateway-api-1.7](raw/2026-12-01-gateway-api-1.7.md) | Gateway API v1.7.0 への更新、vendor-remote.sh の直し、チャートの OCI 移行 |
 | 2026-12-01 | [docs-beginner](raw/2026-12-01-docs-beginner.md) | 初心者向けの文書（getting-started・用語集・README の案内） |
+| 2026-12-01 | [hardening2](raw/2026-12-01-hardening2.md) | 作り込み: バックアップ・NVMe のアラート、ntfy でスマホへ、バックアップの写し、ダイジェスト固定 |

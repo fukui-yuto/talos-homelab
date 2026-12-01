@@ -343,6 +343,13 @@ Talos ではコントロールプレーンの一部（etcd・scheduler・control
 - 鍵を作り直したら、SOPS の Secret 2 つ（`kubernetes/data/controllers/velero/s3-credentials.sops.yaml`、`kubernetes/data/configs/gatus/s3-credentials.sops.yaml`）も作り直す。
 - PC が寝ている間は、WAL は DB の側に溜まる。毎日のバックアップは PC が起きている 20:00（CNPG）/ 20:30（Velero）JST が前提。作り直し訓練の前に、S3 のタスクが動いているか確かめる。
 
+### 9.1.1 別のディスクへの写し
+- `scripts/copy-backup-offdisk.ps1` が毎日 21:30（タスク `talos-homelab-offdisk-copy`）に、S3 のデータと etcd のスナップショットを **別の物理ディスク（WD 3TB HDD）の `I:\talos-homelab-backup\{s3,etcd}`** へ `rclone sync` で写し、`rclone check` で一致を確かめる。ログは `~\.talos-homelab\backup\offdisk.log`。
+- 元から消えた・上書きされたファイルは `_deleted\<s3|etcd>\yyyyMMdd\` に移して30日残す（元が壊れても写しまで消えない）。元が0件のときは写さずに失敗する。
+- 失敗したら（etcd のバックアップも）ntfy の `homelab-backup` に通知する。通知の失敗はバックアップの失敗にしない。
+- 戻すとき: `rclone copy I:\talos-homelab-backup\s3 %USERPROFILE%\.talos-homelab\s3` で S3 を戻してから 9.2・9.3 の手順へ。
+- 同じ PC の中なので、PC ごと失う災害（盗難・火災）には効かない。PC が寝ている間は動かない（起きたときに動く）。
+
 ### 9.2 CloudNativePG の時点指定の復元
 作り直したときの自動の復元は 5 章の手順7。ここは「ある時点に戻したい」ときの手順。
 
@@ -382,11 +389,23 @@ externalClusters:
 - 公式イメージは capabilities を drop ALL にするとファイルケイパビリティで `exec /coredns: operation not permitted` になる。`NET_BIND_SERVICE` を足し、待ち受けは 1053、Service が 53 に見せる。
 
 ### 10.2 通知
-- 送り先はクラスタ内の受け口（`notifications/webhook-sink`）。Flux の Provider/Alert（v1、`kubernetes/platform/notifications/`）と Alertmanager の receiver（sink / null）。届いた通知は `kubectl -n notifications logs deploy/webhook-sink` で見る。
+- 送り先はクラスタ内の **ntfy**（v2.38.1、`kubernetes/platform/ntfy/`、`https://ntfy.home.arpa`）。2026-12-01 に webhook-sink から替えた。外部のサービスは使わない。
+  | トピック | 送り元 | 形 |
+  |---|---|---|
+  | `homelab-alerts` | Alertmanager（Watchdog と InfoInhibitor は送らない） | ntfy 組み込みのテンプレート `alertmanager` |
+  | `homelab-flux` | Flux の Alert `flux-errors`（error だけ） | Provider に ntfy 型が無いので generic ＋ ntfy 側のテンプレート `flux.yml` |
+  | `homelab-status` | Gatus（3回失敗で通知、2回成功で復旧） | Gatus 組み込みの ntfy |
+  | `homelab-backup` | PC のバックアップのスクリプト（失敗したときだけ） | `scripts/notify-ntfy.ps1` |
+- 読み書きは匿名（LAN 内だけ。通知に秘密を載せない）。信頼できない機器が LAN に増えたら `deny-all` とトークンに替える。
+- **スマホ**: CA（`homelab-root-ca`）を入れる → ntfy アプリでサーバーに `https://ntfy.home.arpa` を指定 → 4つのトピックを購読。Android はアプリの電池の最適化を外す。家の Wi-Fi の外では届かない（戻ると72時間分を受け取る）。
+- **PC から送る・読む**: `curl.exe --ssl-no-revoke --cacert $HOME\.talos-homelab\homelab-root-ca.crt --resolve ntfy.home.arpa:443:192.168.210.240 -d "本文" https://ntfy.home.arpa/homelab-alerts`。読むのは `.../homelab-alerts/json?poll=1&since=1h`。CA のファイルは `kubectl -n cert-manager get secret homelab-root-ca -o jsonpath='{.data.ca\.crt}'` を base64 で戻して作る（公開鍵だけ）。
+- **通しの確認**（2026-12-01 に4経路とも届くことを確かめた）: Alertmanager は `kubectl -n monitoring exec alertmanager-kube-prometheus-stack-alertmanager-0 -c alertmanager -- amtool alert add テスト名 severity=warning --alertmanager.url=http://localhost:9093`。Flux は存在しないパスを指す Kustomization を一時的に作る（届いたら消す）。Loki の ruler は ConfigMap `loki-rules` に一時的なルールを足す（Flux が次の同期で消す）。
+- Flux の Alert は、HelmRelease を **namespace ごと**に書く必要がある（`name: "*"` は Alert と同じ namespace だけ）。HelmRelease を置く namespace を増やしたら `flux-notify.yaml` にも足す。
 - Alertmanager は `alertmanager.config` を丸ごと置き換える（既定の inhibit_rules も書き直している）。
 
 ### 10.3 Renovate
 - `.github/workflows/renovate.yml` が毎週月曜 6:00 JST と手動（`workflow_dispatch`）で動く。設定は `renovate.json`。
+- 自分で書く image は `repo:tag@sha256:<index のダイジェスト>` にする（ダイジェストはレジストリの API で取り、推測しない）。Renovate は kubernetes manager と custom regex で版とダイジェストを一緒に更新する。HelmRelease の values に `tag: "版@sha256:..."` を書くときは、直前の行に `# renovate: depName=<image>` を置く。`flux-system/gotk-components.yaml` は生成物なので対象外。
 - **Actions の `GITHUB_TOKEN` で作った PR では、他の workflow（validate など）が自動で走らない**（GitHub の仕様）。PR のチェックが出ないときは、`validate` を手動で実行してから確かめる。
 - リポジトリ設定「Actions が PR を作成・承認できる」を有効にしてある（`gh api -X PUT repos/<repo>/actions/permissions/workflow` を `--input` の JSON で送る。`-F` だと反映されなかった）。
 - `repository-changed` で中断して PR も Issue も作らない（workflow は成功扱い）ときは、まず手動実行で `logLevel=debug` を選んでログを見る。実行中に main が動いた場合のほか、**権限不足（`integration-unauthorized`）もこの名前で報告される**。permissions に `statuses: write` が要る（2026-12-01 に足した）。
