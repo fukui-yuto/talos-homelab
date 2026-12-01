@@ -1,9 +1,0 @@
-# Tailscale 公式のチャート置き場（https://pkgs.tailscale.com/helmcharts、Tailscale 社の配布元）
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
-  name: tailscale
-  namespace: tailscale
-spec:
-  interval: 1h
-  url: https://pkgs.tailscale.com/helmcharts

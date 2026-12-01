@@ -64,10 +64,7 @@ spec:
                   storage: 20Gi
 
     alertmanager:
-      # 通知の振り分け（M2-2）。receiver は 2 つ:
-      #   sink    : クラスタ内のテスト用の受け口（今の送り先。ログで見る）
-      #   discord : Discord。Secret alertmanager-discord の webhook_url ファイルを読む
-      # Discord に切り替える: route.receiver を discord にして push（手順は scripts/set-discord-webhook.ps1）。
+      # 通知の振り分け（M2-2）。送り先はクラスタ内の受け口 sink（kubectl -n notifications logs deploy/webhook-sink で見る）。
       # Watchdog（常に鳴る死活監視）と InfoInhibitor は 'null' に捨てる。
       config:
         global:
@@ -106,14 +103,7 @@ spec:
             webhook_configs:
               - url: http://webhook-sink.notifications.svc:8080/cgi-bin/hook.cgi
                 send_resolved: true
-          - name: discord
-            discord_configs:
-              - webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord/webhook_url
-                send_resolved: true
       alertmanagerSpec:
-        # /etc/alertmanager/secrets/<名前>/ に載る（SOPS の Secret。alertmanager-discord.sops.yaml）
-        secrets:
-          - alertmanager-discord
         resources:
           requests:
             cpu: 10m

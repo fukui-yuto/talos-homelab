@@ -40,7 +40,7 @@ WikiSkillループ: raw/（生ログ）→ patterns/（パターン）→ ../ski
 | 2026-12-01 | [observability](raw/2026-12-01-observability.md) | M3: Loki・Alloy・Tempo・OBI、比較の測定 |
 | 2026-12-01 | [security](raw/2026-12-01-security.md) | M4: VAP/MAP・Kyverno・Trivy・Tetragon |
 | 2026-12-01 | [data](raw/2026-12-01-data.md) | M5: PC 上の S3・CloudNativePG・Velero |
-| 2026-12-01 | [lab](raw/2026-12-01-lab.md) | M7: 新機能の実験6件と M6 Tailscale の準備 |
+| 2026-12-01 | [lab](raw/2026-12-01-lab.md) | M7: 新機能の実験6件と M6 Tailscale の準備（M6 は後に削除） |
 | 2026-12-01 | [ai](raw/2026-12-01-ai.md) | M8: MCP・Ollama・kagent |
 | 2026-12-01 | [rebuild](raw/2026-12-01-rebuild.md) | M5-3: データ込みの作り直し訓練（約20分半） |
 | 2026-12-01 | [lab2](raw/2026-12-01-lab2.md) | M7: Flux Operator と ResourceSet |

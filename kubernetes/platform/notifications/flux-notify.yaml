@@ -1,9 +1,5 @@
 # Flux の通知（notification-controller）。Provider は送り先、Alert は「何を送るか」。
-# 送り先は 2 つ用意してあり、どちらに送るかは Alert の providerRef で決める。
-#   sink    : クラスタ内のテスト用の受け口（今の送り先）
-#   discord : Discord の Webhook。Secret discord-webhook の address に URL を入れる
-#             （scripts/set-discord-webhook.ps1 が Secret を作る）
-# Discord に切り替える: Alert の providerRef.name を discord に変えて push する。
+# 送り先はクラスタ内のテスト用の受け口（sink）。届いた通知は kubectl -n notifications logs deploy/webhook-sink で見る。
 apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Provider
 metadata:
@@ -12,16 +8,6 @@ metadata:
 spec:
   type: generic
   address: http://webhook-sink.notifications.svc:8080/cgi-bin/hook.cgi
----
-apiVersion: notification.toolkit.fluxcd.io/v1
-kind: Provider
-metadata:
-  name: discord
-  namespace: flux-system
-spec:
-  type: discord
-  secretRef:
-    name: discord-webhook
 ---
 # 失敗（error）だけ通知する。解決の通知（Kustomization が Ready に戻ったときの info）は
 # eventSeverity: info にすると届くが、毎回の同期の通知で騒がしくなるので今は error のみ。

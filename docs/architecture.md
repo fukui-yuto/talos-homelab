@@ -10,7 +10,7 @@
 - 方針:
   1. **全部 Git で宣言する**。手で入れるのは「Talos の初回」「Cilium の初回」「Flux の bootstrap」「秘密鍵」だけ（鶏と卵の部分）。
   2. **いつでも作り直せる**。`talosctl reset` から runbook どおりに 1 時間以内で同じ状態へ戻せることを、定期的に試す。
-  3. **公開リポジトリのまま安全に**。平文の秘密は置かない。外からの入口は開けない（入るなら Tailscale 経由）。
+  3. **公開リポジトリのまま安全に**。平文の秘密は置かない。外からの入口は開けない。
   4. **部品は少なく、標準寄りに**。同じ役割の部品を2つ入れない（例: Cilium があるので MetalLB・ingress-nginx・kube-proxy は入れない）。比較のために入れるときは期限を決めて片方を消す。
   5. **版は自動で追う**。Renovate が PR を出し、人が読んでマージする。
 
@@ -26,9 +26,8 @@
 | 4 | メトリクス・ログ・トレースが Grafana の1画面からたどれる | Grafana の Explore で、同じ時刻のメトリクス→ログ→トレース |
 | 5 | 全 namespace に既定拒否の NetworkPolicy と Pod Security の段階があり、ポリシー違反のマニフェストは入らない | 違反する Pod を apply して拒否されること |
 | 6 | PVC と DB のバックアップがノードの外にあり、別のクラスタ（作り直したクラスタ）に戻せる | 作り直し訓練で Velero と CNPG の復元が通る |
-| 7 | 家の外から Tailscale 経由で Grafana と kubectl が使え、ルーターのポートは1つも開けていない | スマホのテザリングから接続 |
-| 8 | `talosctl reset` から runbook どおりに作り直して、1〜7 が戻る（目安 1 時間以内） | 作り直し訓練の記録（runbook 5章） |
-| 9 | リポジトリに平文の秘密がない | `gitleaks git --no-banner` |
+| 7 | `talosctl reset` から runbook どおりに作り直して、1〜7 が戻る（目安 1 時間以内） | 作り直し訓練の記録（runbook 5章） |
+| 8 | リポジトリに平文の秘密がない | `gitleaks git --no-banner` |
 
 ## 3. 全体図
 
@@ -52,7 +51,6 @@ flowchart LR
     bk["📦 Velero・CloudNativePG"]
     flux["🔄 Flux"]
     alert["🔔 Alertmanager"]
-    ts["🔐 Tailscale Operator<br/>（準備のみ）"]
     dns["📖 CoreDNS<br/>192.168.210.241"]
   end
 
@@ -60,8 +58,7 @@ flowchart LR
     direction TB
     gh["🐙 GitHub<br/>talos-homelab（公開）"]
     renovate["🤖 Renovate"]
-    discord["💬 Discord"]
-    phone["📱 スマホなど（家の外）"]
+    sink["📥 通知の受け口<br/>（クラスタ内）"]
   end
 
   browser -- "名前を引く" --> dns
@@ -71,9 +68,8 @@ flowchart LR
   s3 -. "バックアップ" .- bk
   flux -- "pull（読み取り専用の鍵）" --> gh
   gh -. "版更新の PR" .- renovate
-  alert -- "アラート" --> discord
-  flux -- "失敗の通知" --> discord
-  ts -. "Tailscale" .- phone
+  alert -- "アラート" --> sink
+  flux -- "失敗の通知" --> sink
 
   classDef ext fill:#f1f5f9,stroke:#64748b,stroke-width:1.5px,color:#1e293b
   classDef pc fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#1e1b4b
@@ -86,12 +82,12 @@ flowchart LR
   classDef app fill:#fce7f3,stroke:#db2777,stroke-width:1.5px,color:#500724
   classDef hw fill:#e2e8f0,stroke:#475569,stroke-width:1.5px,color:#0f172a
   class browser,tools,snap,s3 pc
-  class gw,ts,dns entry
+  class gw,dns entry
   class api base
   class flux gitops
   class bk data
   class alert obs
-  class gh,renovate,discord,phone ext
+  class gh,renovate ext
   style home fill:#f5f7ff,stroke:#a5b4fc,stroke-width:1.5px,color:#312e81
   style E2 fill:#f8fafc,stroke:#94a3b8,stroke-width:2px,color:#0f172a
   style cloud fill:#f8fafc,stroke:#cbd5e1,stroke-width:1.5px,stroke-dasharray:5 4,color:#334155
@@ -110,8 +106,8 @@ flowchart TB
   L6["<b>データ</b> 🟢 導入済み<br/>CloudNativePG（PostgreSQL）・Velero（PVC）・PC 上の S3"]
   L5["<b>守り</b> 🟢 導入済み<br/>Pod Security・NetworkPolicy・VAP/MAP・Kyverno・Trivy Operator・Tetragon"]
   L4["<b>観測</b> 🟢 導入済み<br/>Prometheus・Alertmanager・Grafana ／ Alloy・Loki・Tempo・OBI"]
-  L3["<b>入口と名前</b> 🟢 導入済み（Tailscale は準備のみ）<br/>Gateway API（Cilium）・cert-manager（自己署名 CA）・CoreDNS（LAN 向け）"]
-  L2["<b>GitOps</b> 🟢 導入済み<br/>Flux（SOPS で復号）・Renovate（Actions）・通知（Discord へ切替可）"]
+  L3["<b>入口と名前</b> 🟢 導入済み<br/>Gateway API（Cilium）・cert-manager（自己署名 CA）・CoreDNS（LAN 向け）"]
+  L2["<b>GitOps</b> 🟢 導入済み<br/>Flux（SOPS で復号）・Renovate（Actions）・通知（クラスタ内の受け口）"]
   L1["<b>ネットワークと保存</b> 🟢 導入済み<br/>Cilium（kube-proxy 置換・LB-IPAM＋L2・Hubble）・local-path（約730GiB）"]
   L0["<b>OS</b> 🟢 導入済み<br/>Talos 1.14 ／ Kubernetes 1.37（Image Factory）"]
   HW["<b>機材</b> 🟢<br/>BOSGAME E2 ／ Ryzen 5 3550H ／ メモリ 32GB ／ NVMe 1TB"]
@@ -173,7 +169,7 @@ flowchart LR
   infraC --> apps
 ```
 
-実験用の `kubernetes/apps/lab/` と、準備だけの `kubernetes/optional/tailscale/` は Flux の対象外（手で `kubectl apply -k`）。
+実験用の `kubernetes/apps/lab/` は Flux の対象外（手で `kubectl apply -k`）。
 
 ### 3.4 名前空間と役割
 
@@ -219,7 +215,6 @@ Pod Security の値は各 `namespace.yaml` のラベルが正で、特権が要�
 | 入口 | Gateway API。Gateway `homelab` が `.240` で `*.home.arpa` を受け、HTTP は HTTPS へ転送 | ✅ |
 | DNS | クラスタ内の CoreDNS（v1.14.7）が `192.168.210.241` で `*.home.arpa → .240` を返し、ほかは上流へ転送。ルーターは触れないため。PC やスマホの DNS を向ける（[runbook 10.1](runbook.md#101-lan-向け-dns)）。向けない間は hosts | ✅ |
 | 通信の制限 | `headlamp`・`sample` は手書きの CiliumNetworkPolicy、ほかはラベル `homelab.dev/default-deny=true` で Kyverno が既定拒否を自動生成。Hubble で落ちた通信を見る | ✅ |
-| 家の外から | Tailscale Kubernetes Operator（準備のみ。[tailscale.md](tailscale.md)）。ルーターのポートは開けない | 🟡 |
 | LB の IP の使い道 | `.240` Gateway、`.241` LAN 向け DNS、`.242〜.249` は空き | — |
 
 ### 4.3 GitOps・通知・版管理
@@ -229,7 +224,7 @@ Pod Security の値は各 `namespace.yaml` のラベルが正で、特権が要�
 | GitOps | Flux 2.10.1。`kubernetes/clusters/homelab/` が入口（3.3 の図） | ✅ |
 | 外部マニフェスト | Flux が GitHub から取りに行くと取得で固まった。`scripts/vendor-remote.sh` で `vendor/` に取り込む（Gateway API の CRD・local-path） | ✅ |
 | チャートの取得 | cert-manager と kube-prometheus-stack は公式の OCI（`OCIRepository` の `ref.tag` ＋ `chartRef`、2026-12-01 に移行）。それ以外は HelmRepository（Cilium は CNI の根幹なので急がない。metrics-server・headlamp は OCI 配布が無い） | ✅ |
-| 通知 | Flux の Provider/Alert（v1）と Alertmanager の receiver。送り先は今はクラスタ内の受け口で、Discord への切り替えは `scripts/set-discord-webhook.ps1`（[runbook 10.2](runbook.md#102-通知を-discord-に切り替える)） | ✅（切替はユーザーの操作） |
+| 通知 | Flux の Provider/Alert（v1）と Alertmanager の receiver。送り先はクラスタ内の受け口（`notifications/webhook-sink`、[runbook 10.2](runbook.md#102-通知)） | ✅ |
 | 版の更新 | Renovate を GitHub Actions で自前実行（毎週）。公開から7日未満の版は待つ（`minimumReleaseAge`）。Actions の `GITHUB_TOKEN` の PR では他の workflow が自動で走らない | ✅ |
 | 鍵 | Flux は読み取り専用の Deploy Key（自前の SSH 鍵。PAT を使わない） | ✅ |
 
@@ -348,11 +343,10 @@ flowchart TB
 |---|---|---|
 | サンプルアプリ | PVC・HTTPRoute・TLS を通しで使うメモ帳（busybox の httpd と CGI、`kubernetes/apps/sample/`、`https://sample.home.arpa`） | ✅ |
 | Gatus | HTTP の監視。DB は CloudNativePG の `gatus-db`（バックアップと PITR の題材）。OBI の対象 | ✅ |
-| 新機能の実験 | `kubernetes/apps/lab/`（in-place のリソース変更、user namespaces、HPA の 0 台、ListenerSet・TCPRoute、Flux の OCI、DRA）。結果は [README](../README.md#kubernetes-137-の新機能の実験m7)。実験物はクラスタから消した | ✅ |
+| 新機能の実験 | `kubernetes/apps/lab/`（in-place のリソース変更、user namespaces、ListenerSet・TCPRoute、Flux の OCI、DRA）。結果は [README](../README.md#kubernetes-137-の新機能の実験m7)。実験物はクラスタから消した | ✅ |
 | MCP | `containers/kubernetes-mcp-server` 0.1.3 を PC 側の Claude Code から stdio で使う（`.mcp.json`）。`read_only`・Secret 禁止。kubeconfig は期限 7日のトークン（`scripts/mcp-kubeconfig.ps1`）。ほかの候補は書き込みを止められない／ツールサーバー自体が apply・exec を持つため見送り | ✅ |
 | Ollama | 0.40.18（CPU）。qwen3:4b と llama3.2:3b。メモリ上限 6Gi。認証が無いので Route は出さず port-forward | ✅ |
 | kagent | 0.10.7 を試し、4B モデルでは1質問に 267〜503 秒かかり答えも浅いので**外した**（[Wiki](../.claude/wiki/patterns/kagent-small-model.md)） | 外した |
-| Tailscale | 準備のみ | 🟡 |
 
 ### 4.9 PriorityClass と資源の方針
 
@@ -397,8 +391,7 @@ kubernetes/
   platform/                    LAN 向け CoreDNS・通知
   ai/                          Ollama・MCP 用の読み取り専用の権限
   apps/                        sample、lab/（実験。Flux の対象外）
-  optional/                    tailscale（準備のみ。Flux の対象外）
-docs/                          design（M1 の仕様）/ architecture（この文書）/ roadmap / runbook / hardware / tailscale
+docs/                          design（M1 の仕様）/ architecture（この文書）/ roadmap / runbook / hardware
 scripts/                       PC から使うスクリプト（node・gen-config・etcd のバックアップ・S3 サーバー・MCP の kubeconfig・検査 など）
 .claude/wiki/                  作業の記録と学び（問題・原因・対処）
 renovate.json                  Renovate の設定
@@ -422,7 +415,6 @@ M1 の決定は [design.md](design.md#決定事項理由つき)。ここでは�
 | DNS | クラスタ内の CoreDNS | ルーターの設定に触れないため。LB の IP `.241` で LAN に出す |
 | MCP サーバー | containers/kubernetes-mcp-server | TOML で read_only と Secret 禁止にできる。npm の provenance があり postinstall なし |
 | kagent | 試して外した | 4B モデルの CPU 推論では1質問に数分かかり実用にならない |
-| 家の外から | Tailscale Operator（準備のみ） | ポートを開けずに済む。OAuth クライアントの作成待ち |
 | 外部の秘密管理 / サービスメッシュ / 分散ストレージ | 入れない | SOPS で足りる／シングルノードで効果が薄い／ノード1台・SSD 1枚では意味がない |
 
 ## 8. 未決事項
@@ -430,8 +422,6 @@ M1 の決定は [design.md](design.md#決定事項理由つき)。ここでは�
 | 項目 | 内容 | 時期 |
 |---|---|---|
 | Renovate の Dependency Dashboard | 済（M2-1。PR のマージ→反映まで確かめた） | — |
-| Discord への切り替え | Webhook を作り `scripts/set-discord-webhook.ps1` | ユーザーの操作 |
-| Tailscale（M6） | OAuth クライアントの作成と、実機への導入 | ユーザーの操作 |
 | データ込みの作り直し訓練（M5-3） | 済（2026-12-01、約20分半） | — |
 | Flux Operator・ExternalAuth | Flux Operator は ResourceSet だけ試して済。ExternalAuth は experimental チャネルが要るため見送り | — |
 | Trivy の Critical 1件 | libxml2 の修正版待ち | 継続 |
@@ -459,5 +449,4 @@ M1 の決定は [design.md](design.md#決定事項理由つき)。ここでは�
 | Ollama | 0.40.18 | `kubernetes/ai/controllers/ollama/` |
 | kubernetes-mcp-server | 0.1.3 | `.mcp.json` |
 | rclone | v1.76.0 | [runbook 9.1](runbook.md#91-バックアップ先の-s3この-windows-pc) |
-| Tailscale Operator | chart 1.104.7（準備のみ） | `kubernetes/optional/tailscale/` |
 | PC のツール | talosctl 1.14.6 / kubectl 1.37.2 / helm 4.3.2 / flux 2.10.1 / sops 3.13.3 / age 1.3.2 | [talos/README.md](../talos/README.md) |

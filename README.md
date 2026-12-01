@@ -119,7 +119,6 @@ flowchart LR
 |---|---|---|
 | in-place の Pod のリソース変更（1.35 GA） | 動いた | CPU は再起動なしで cgroup が変わる。メモリは `RestartContainer` で再起動。ノードを超える要求は admission で即拒否 |
 | user namespaces（1.36 GA） | Talos のパッチが要った | sysctl が既定 0。`SysctlConfig` を足して再起動なしで解決。Pod 内の uid_map が高い番号に分離される |
-| HPA の 0 台への縮小（1.37 Beta） | 作れたが 0 台は未確認 | 既定で有効。CPU だけのメトリクスは拒否され、External メトリクスとアダプターが要る |
 | Gateway API 1.6（ListenerSet・TCPRoute） | 両方動いた（Cilium 1.20.5） | ListenerSet は Gateway の `allowedListeners` が先に要る。ワイルドカード証明書は2段のホスト名に合わない。ExternalAuth は experimental チャネルにしか無いので見送った |
 | Flux の OCI（`OCIRepository` ＋ `chartRef`） | 約45秒で動いた | HelmRepository と HelmChart が不要になり、リビジョンにダイジェストが入る。版の範囲指定は使えない。本番の cert-manager と kube-prometheus-stack も移行済み |
 | DRA（`dra-example-driver`） | 動いた | 偽の GPU を ResourceClaim で割り当てて Pod から見えた。後始末で ResourceSlice を手で消す必要があった |
@@ -158,7 +157,6 @@ flowchart LR
 | [docs/roadmap.md](docs/roadmap.md) | 学ぶこと（2026年の動向）と、各作業の結果・完了の条件（外したもの・未完了も正直に書いてある） |
 | [docs/design.md](docs/design.md) | マイルストーン1（基盤）の仕様と実装の手順 |
 | [docs/runbook.md](docs/runbook.md) | 運用の手順（電源、変更、版上げ、バックアップと復元、作り直し、DNS・通知・Renovate・MCP、困ったとき） |
-| [docs/tailscale.md](docs/tailscale.md) | 家の外から使うための準備（まだ動かしていない） |
 | [docs/hardware.md](docs/hardware.md) | 機材の調査結果と NVMe の不具合への対策 |
 | [talos/README.md](talos/README.md) | 操作 PC のツールと版、Image Factory、SOPS、設定の生成と適用 |
 | [kubernetes/README.md](kubernetes/README.md) | Flux の段の分け方と、部品を足すときの決まり |
@@ -220,12 +218,11 @@ scripts/                    この PC から使うスクリプト（電源操作
 
 その先（[docs/roadmap.md](docs/roadmap.md) と同じ内容。2026-12-01 時点）:
 
-- [x] **M2 運用の自動化**: Renovate（Actions で自前実行、PR のマージから Flux の反映まで確認）・通知・基本のアラート・etcd の定期バックアップ・LAN 向け DNS。Discord への切り替えはユーザーの操作（webhook の URL が要る）
+- [x] **M2 運用の自動化**: Renovate（Actions で自前実行、PR のマージから Flux の反映まで確認）・通知・基本のアラート・etcd の定期バックアップ・LAN 向け DNS
 - [x] **M3 観測**: Alloy＋Loki（VictoriaLogs と比べて採用）、OBI＋Tempo（対象は Gatus）、ダッシュボードを Git で管理
 - [x] **M4 セキュリティ**: Pod Security、既定拒否、VAP/MAP、Kyverno、Trivy Operator（Critical 1件は修正版待ち）、Tetragon
 - [x] **M5 データとバックアップ**: S3（PC）・CloudNativePG（時点復元）・Velero・データ込みの作り直し訓練（約20分半）
-- [ ] **M6 家の外から（Tailscale）**: 準備のみ。OAuth クライアントの作成待ち（[docs/tailscale.md](docs/tailscale.md)）
-- [x] **M7 新機能の実験**: 7件（Flux Operator の ResourceSet を含む）を実施して消した。ExternalAuth は experimental チャネルのため見送り
+- [x] **M7 新機能の実験**: 6件（Flux Operator の ResourceSet を含む）を実施して消した。ExternalAuth は experimental チャネルのため見送り
 - [x] **M8 AI × Kubernetes**: MCP（読み取り専用）と Ollama は完了。kagent は試して外した
 
 ## ライセンス

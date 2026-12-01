@@ -1,8 +1,0 @@
-# Tailscale Operator が作るプロキシ Pod（StatefulSet）は、sysctl を設定する初期化コンテナで特権を使うので
-# privileged にする（Talos の既定は baseline の enforce）。
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: tailscale
-  labels:
-    pod-security.kubernetes.io/enforce: privileged

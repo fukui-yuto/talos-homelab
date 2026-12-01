@@ -3,5 +3,4 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - sink.yaml
-  - discord-webhook.sops.yaml
   - flux-notify.yaml

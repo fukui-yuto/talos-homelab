@@ -2,14 +2,14 @@
 
 > 到達目標は [architecture.md](architecture.md)（最終構成の仕様）。この文書は「何を・なぜ・どの順で・どこまでやれば完了か」を決める。
 > 作業が終わったらチェックを付け、日付と気づきを書く。学びと失敗は Wiki（[.claude/wiki/](../.claude/wiki/index.md)）にも残す。
-> **進み具合（2026-12-01）**: M1〜M5・M7・M8 は完了（M5-3 のデータ込みの作り直しも成功）。M6 は準備のみ（ユーザーの操作待ち）。試して外したもの（M8-2 kagent）や見送ったもの（M7 の ExternalAuth）も、各項目に正直に書いた。
+> **進み具合（2026-12-01）**: M1〜M5・M7・M8 は完了（M5-3 のデータ込みの作り直しも成功）。M6（家の外から）は不要として取りやめた。試して外したもの（M8-2 kagent）や見送ったもの（M7 の ExternalAuth）も、各項目に正直に書いた。
 > 版や動向は 2026-11-30 時点の調べ（下の「出典」）。導入するときは公式ドキュメント（context7）で確かめ直す。
 
 ## 1. 2026年後半の動向と、このラボで取り入れる理由
 
 | 動向（2026-11 時点） | このラボでの扱い | 入れる所 |
 |---|---|---|
-| Kubernetes 1.37 が最新（1.38 が間近）。1.36 で **MutatingAdmissionPolicy** と **user namespaces** が GA、DRA の主要部分も GA。1.35 で **in-place の Pod のリソース変更**が GA。1.37 で HPA の 0 台への縮小が Beta | 新機能を1つずつ実験する | M7 |
+| Kubernetes 1.37 が最新（1.38 が間近）。1.36 で **MutatingAdmissionPolicy** と **user namespaces** が GA、DRA の主要部分も GA。1.35 で **in-place の Pod のリソース変更**が GA | 新機能を1つずつ実験する | M7 |
 | **ingress-nginx は 2026-03 に保守終了**。Gateway API が標準。v1.6 で TCPRoute/UDPRoute が Standard、Cilium 1.20 は ListenerSets・ExternalAuth・CORS に対応 | 既に Gateway API 構成。新機能を試す | M7 |
 | Talos 1.14 で設定が `kind:` 形式のドキュメントに移行、インストーラーは Image Factory だけに | 対応済み（`talos/patches/`）。版の追従を自動化 | M2 |
 | Flux 2.10（2026-10）: Alert/Provider が v1、HelmRelease で OCIRepository をその場で宣言できる、Flux Operator の ResourceSet | 通知を入れ、OCI の書き方を学ぶ | M2 / M7 |
@@ -19,7 +19,6 @@
 | **Trivy の供給網攻撃**（2026-03、悪意ある版とタグの書き換え） | イメージや Action をダイジェスト（SHA）で固定する習慣を付ける | M4 |
 | CloudNativePG 1.29 で拡張の扱いが刷新、1.30 系が現行 | DB を k8s で運用する | M5 |
 | Velero が CNCF Sandbox 入り（2026-03） | PVC のバックアップと別クラスタへの復元 | M5 |
-| Tailscale Operator 1.102（クラスタ内 peer relay など） | 家の外からの入口 | M6 |
 | AI × k8s: k8s 用 MCP サーバー、kagent（Thoughtworks Radar で Trial）、llm-d・KServe | MCP と kagent を試す。llm-d・KServe は GPU が無いので仕組みの理解だけ | M8 |
 | Renovate は Flux の HelmRelease を読めるが、対象ファイルのパターン追加が要る。Talos は正規表現の manager で追う | 版更新を PR で受ける | M2 |
 
@@ -37,7 +36,7 @@
 
 ## 2. 全体の流れと日程の目安
 
-週末に 3〜4 時間ずつ進める想定。順番は「壊れても戻せる」→「気づける」→「守る」→「データを守る」→「外から使う」→「新機能」→「AI」。
+週末に 3〜4 時間ずつ進める想定。順番は「壊れても戻せる」→「気づける」→「守る」→「データを守る」→「新機能」→「AI」。
 
 | マイルストーン | 内容 | 目安 | 時期の目安 | 前提 |
 |---|---|---|---|---|
@@ -46,12 +45,11 @@
 | M3 | 観測（ログ・トレース・ダッシュボード） | 4〜5 回 | 2027-01 | M2（通知） |
 | M4 | セキュリティとポリシー | 4〜5 回 | 2027-01〜02 | M3（違反を見る画面） |
 | M5 | データとバックアップ（CNPG・Velero・復元訓練） | 4〜5 回 | 2027-02 | バックアップ先の決定 |
-| M6 | 家の外から（Tailscale） | 1〜2 回 | 2027-02 | M4（守りを先に） |
 | M7 | Kubernetes・Gateway API・Flux の新機能の実験 | 3〜4 回 | 2027-03 | M1 |
 | M8 | AI × Kubernetes | 2〜3 回 | 2027-03 | M4（RBAC） |
 | 継続 | 月1回の版・動向の見直し、四半期に1回の作り直し訓練 | 毎月 | 2027-01〜 | M2 |
 
-M6〜M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあとならいつでも挟める。
+M7・M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあとならいつでも挟める。
 
 ## 3. 作業の詳細
 
@@ -86,10 +84,9 @@ M6〜M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあ�
   - 記録: [Wiki ops](../.claude/wiki/raw/2026-12-01-ops.md)
   - ねらい: 依存の版を宣言的に追う仕組み。リリースノートを読んで判断する習慣。
   - 完了の条件: Dependency Dashboard に Cilium・cert-manager・kube-prometheus-stack・Talos が並ぶ。PR を1つマージして Flux が反映する。
-- [x] **M2-2 通知**（2026-12-01 完了。受け口まで）
-  - 結果: Flux の Provider/Alert（v1）と Alertmanager の receiver（sink / discord / null）を入れ、テスト用の受け口 `notifications/webhook-sink` に流して届くことを確かめた。**Discord の Webhook に切り替えるのはユーザーの操作**（`scripts/set-discord-webhook.ps1`、[runbook 10.2](runbook.md#102-通知を-discord-に切り替える)）。
+- [x] **M2-2 通知**（2026-12-01 完了）
+  - 結果: Flux の Provider/Alert（v1）と Alertmanager の receiver（sink / null）を入れ、クラスタ内の受け口 `notifications/webhook-sink` に流して届くことを確かめた。外部への送信（Discord）は不要として取りやめた。
   - 記録: [Wiki ops](../.claude/wiki/raw/2026-12-01-ops.md)
-  - 通知先: **Discord**（2026-11-30 決定）。Webhook の URL は SOPS。
   - 完了の条件: わざと壊したマニフェストを push すると数分で通知が届き、直すと解決の通知が届く。
 - [x] **M2-3 基本のアラート**（2026-12-01: `kubernetes/monitoring/configs/`。平常時に鳴っているのは Watchdog だけ（シングルノードで鳴り続けるものは無かった）。ディスク（/var・local-path の空き 15%/5%）と証明書（cert-manager の ServiceMonitor、Ready でない・残り14日・metrics が取れない）を足した。閾値 0.999 の一時ルールで、発火して Alertmanager に届くことを確かめた。Flux の失敗は M2-2 の通知で扱う）
   - 手順: kube-prometheus-stack の既定ルールのうち、シングルノードで鳴り続けるもの（etcd のメンバー数、コントロールプレーンの冗長など）を止める → 足すもの: ディスクの残り（local-path・EPHEMERAL）、証明書の期限（cert-manager）、Flux の失敗、NVMe のエラー（ノードのログから、M3 以降）。
@@ -134,20 +131,12 @@ M6〜M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあ�
 - [x] **M5-3 作り直し訓練（データ込み）**（2026-12-01 完了。reset から全 15 段 Ready まで約18分半、データが戻るまで約20分半。sample のメモは Velero から、Gatus の DB は Git の `bootstrap.recovery` で S3 から自動で戻った。[runbook 5](runbook.md#5-作り直すゼロから同じ状態へ-2026-12-01-データ込み約20分半)、[Wiki](../.claude/wiki/raw/2026-12-01-rebuild.md)）
   - 完了の条件: `talosctl reset` から作り直し、Velero と CNPG から戻してアプリのデータが揃う。かかった時間を runbook に書く。
 
-### M6 家の外から
-
-- [ ] **M6-1 Tailscale Operator**（**準備のみ。ユーザーの OAuth クライアントの作成待ち**）
-  - 結果: Operator のチャート 1.104.7 のマニフェストを `kubernetes/optional/tailscale/`（Flux の外）に置き、kustomize build と helm template は通した。手順と ACL の例は [tailscale.md](tailscale.md)。実機には入れていない。
-  - ねらい: ポートを開けずに入る仕組み（WireGuard、ACL）と、API サーバーのプロキシ。
-  - 完了の条件: スマホのテザリング（家の外）から Grafana が開け、kubectl が通る。ルーターのポート開放は 0。
-
 ### M7 新機能の実験（`kubernetes/apps/lab/`、Flux の対象外。実験物はクラスタから消した）
 
 各実験は「動かす → 何が起きたかを Wiki に書く → 消す」。結果の表は [README](../README.md#kubernetes-137-の新機能の実験m7)、詳細は [Wiki lab](../.claude/wiki/raw/2026-12-01-lab.md)。
 
 - [x] in-place の Pod のリソース変更（1.35 GA）（2026-12-01: CPU は再起動なしで cgroup が変わる。メモリは `RestartContainer` で再起動。ノードを超える要求は admission で即拒否）
 - [x] user namespaces（1.36 GA）（2026-12-01: Talos の sysctl `user.max_user_namespaces=0` が原因で「no space left on device」。`talos/patches/user-namespaces.yaml` で再起動なしに解決。[Wiki](../.claude/wiki/patterns/talos-user-namespaces-sysctl.md)）
-- [x] HPA の 0 台への縮小（1.37 Beta）（2026-12-01: 既定で有効。CPU だけだと拒否される。External メトリクスとアダプターが要る。0 台になるところまでは未実施）
 - [x] Gateway API 1.6（2026-12-01: ListenerSet と TCPRoute が Cilium 1.20.5 で動いた。ListenerSet は Gateway の `allowedListeners` が先に要る。[Wiki](../.claude/wiki/patterns/gateway-listenerset-experiment.md)。ExternalAuth は試していない（HTTPRoute の ExternalAuth フィルターは Gateway API の experimental チャネルにしか無く、このクラスタは standard チャネルの CRD。試すにはクラスタ全体の CRD を experimental に替える必要があるため見送った））
 - [x] Flux の OCI（2026-12-01: `OCIRepository` ＋ `chartRef` で約45秒で動いた。本番の cert-manager と kube-prometheus-stack も 2026-12-01 に移行した。HelmRelease の `chart.spec` を `chartRef` に替えると、同じリリースのまま Helm upgrade され、古い HelmChart は自動で消えた）
 - [x] Flux Operator と ResourceSet（任意）（2026-12-01: Operator 0.63.1 を別 namespace に helm で入れ、FluxInstance は作らず ResourceSet だけ試した。inputs 2件から Namespace と ConfigMap を生成、input を消すと prune、ResourceSet を消すと全部 prune。既存の Flux 15 段は前後で Ready のまま。Operator と CRD は消した。[Wiki](../.claude/wiki/patterns/flux-operator-resourceset.md)。本番の移行はしない）
@@ -178,7 +167,6 @@ M6〜M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあ�
 | 観測 | https://grafana.com/docs/alloy/ 、https://opentelemetry.io/blog/2026/obi-v1-release/ |
 | ポリシー | https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/ 、https://kyverno.io/docs/ |
 | データ | https://cloudnative-pg.io/docs/ 、https://velero.io/docs/ |
-| 外から | https://tailscale.com/docs/kubernetes-operator |
 | AI | https://www.cncf.io/projects/kagent/ 、https://github.com/containers/kubernetes-mcp-server |
 
 ## 出典と確かさ

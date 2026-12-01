@@ -305,7 +305,7 @@ Talos ではコントロールプレーンの一部（etcd・scheduler・control
 | 秘密をコミットしてしまった | push 前なら履歴から消す。push 後は**その秘密を作り直す**（履歴の書き換えだけでは不十分）。Talos の秘密なら `gen secrets` からやり直し |
 | 検査のフックで止まった | `--no-verify` で回避しない。表示された理由を直す。誤検知なら行末に `# gitleaks:allow`。手で確かめるなら `bash scripts/check-secrets.sh --staged` |
 | 新しくクローンした | `pwsh scripts/setup-hooks.ps1` でフック（コミット前・push 前の検査）を有効にする |
-| SaaS のトークンを使いたい（Cloudflare・Tailscale など） | 平文で書かない。Kubernetes の Secret を `*.sops.yaml` で作って暗号化する（平文の `kind: Secret` は検査で止まる） |
+| SaaS のトークンを使いたい（Cloudflare など） | 平文で書かない。Kubernetes の Secret を `*.sops.yaml` で作って暗号化する（平文の `kind: Secret` は検査で止まる） |
 
 ## 8. 困ったとき（症状 → 見る所）
 
@@ -381,10 +381,8 @@ externalClusters:
 - 戻すときは DNS を自動に戻す。E2 が止まっていると、その DNS だけを向けた機器は名前が引けなくなる点に注意（上流の DNS を2番目に足しておく）。
 - 公式イメージは capabilities を drop ALL にするとファイルケイパビリティで `exec /coredns: operation not permitted` になる。`NET_BIND_SERVICE` を足し、待ち受けは 1053、Service が 53 に見せる。
 
-### 10.2 通知を Discord に切り替える
-- 今の送り先はクラスタ内のテスト用の受け口（`notifications/webhook-sink`）。Flux の Provider/Alert（v1、`kubernetes/platform/notifications/`）と Alertmanager の receiver（sink / discord / null）が入っている。
-- 切り替え: Discord のチャンネルで Webhook を作り、URL を `%USERPROFILE%\.talos-homelab\discord-webhook.txt` に1行で保存して `pwsh scripts/set-discord-webhook.ps1`。Flux 用と Alertmanager 用の Secret を SOPS で暗号化し、送り先を discord に切り替える。差分を見てコミットし、push する。
-- 元に戻すには、Alert の `providerRef` と Alertmanager の `route.receiver` を sink に戻す。
+### 10.2 通知
+- 送り先はクラスタ内の受け口（`notifications/webhook-sink`）。Flux の Provider/Alert（v1、`kubernetes/platform/notifications/`）と Alertmanager の receiver（sink / null）。届いた通知は `kubectl -n notifications logs deploy/webhook-sink` で見る。
 - Alertmanager は `alertmanager.config` を丸ごと置き換える（既定の inhibit_rules も書き直している）。
 
 ### 10.3 Renovate
@@ -418,6 +416,4 @@ externalClusters:
 - `scripts/gen-config.ps1` が適用するパッチ: `common.yaml`、`network.yaml`、`disk.yaml`、`logging.yaml`（Talos のログを Alloy へ。`10.96.0.100:5170/5171`、kernel は `KmsgLogConfig`）、`user-namespaces.yaml`（`SysctlConfig` で `user.max_user_namespaces: "11255"`。`hostUsers: false` の Pod が「no space left on device」で作れない件の対処。[Wiki](../.claude/wiki/patterns/talos-user-namespaces-sysctl.md)）。
 - 変更したら 2.2 の手順（gen-config → `--dry-run` → apply）。この2つの追加は**再起動なし**で反映された。作り直すときも gen-config を通せば入る。
 
-### 10.7 Tailscale（家の外から）
-準備のみで、まだ動かしていない。手順は [tailscale.md](tailscale.md)。
 
