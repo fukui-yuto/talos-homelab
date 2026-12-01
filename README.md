@@ -121,7 +121,7 @@ flowchart LR
 | user namespaces（1.36 GA） | Talos のパッチが要った | sysctl が既定 0。`SysctlConfig` を足して再起動なしで解決。Pod 内の uid_map が高い番号に分離される |
 | HPA の 0 台への縮小（1.37 Beta） | 作れたが 0 台は未確認 | 既定で有効。CPU だけのメトリクスは拒否され、External メトリクスとアダプターが要る |
 | Gateway API 1.6（ListenerSet・TCPRoute） | 両方動いた（Cilium 1.20.5） | ListenerSet は Gateway の `allowedListeners` が先に要る。ワイルドカード証明書は2段のホスト名に合わない。ExternalAuth は experimental チャネルにしか無いので見送った |
-| Flux の OCI（`OCIRepository` ＋ `chartRef`） | 約45秒で動いた | HelmRepository と HelmChart が不要になり、リビジョンにダイジェストが入る。版の範囲指定は使えない。本番のチャートの移行は未実施 |
+| Flux の OCI（`OCIRepository` ＋ `chartRef`） | 約45秒で動いた | HelmRepository と HelmChart が不要になり、リビジョンにダイジェストが入る。版の範囲指定は使えない。本番の cert-manager と kube-prometheus-stack も移行済み |
 | DRA（`dra-example-driver`） | 動いた | 偽の GPU を ResourceClaim で割り当てて Pod から見えた。後始末で ResourceSlice を手で消す必要があった |
 | Flux Operator・ResourceSet（0.63.1） | 動いた（FluxInstance は作らず ResourceSet だけ） | 既存の Flux に干渉しない（CRD は `fluxcd.controlplane.io` の4つだけ）。inputs 2件から Namespace と ConfigMap を生成し、input を消すと prune、ResourceSet を消すと全部 prune。詳細は [Wiki](.claude/wiki/patterns/flux-operator-resourceset.md) |
 

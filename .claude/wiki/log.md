@@ -27,3 +27,4 @@
 - 2026-12-01: M7 の残り。Flux Operator の ResourceSet を既存の Flux に干渉させずに試した（パターン flux-operator-resourceset）。ExternalAuth は experimental チャネルのため見送り。
 - 2026-12-01: M4-5 の残り。CNPG の全種類・OS で Critical（libxml2）は消えず修正待ち。Gatus の DB を minimal イメージにして High 以上を 98→73 に（raw 2026-12-01-cve）。
 - 2026-12-01: Renovate PR #1（Gateway API v1.7.0）をマージ。保存済みの CRD の版と Cilium のビルド版で互換を確かめた。vendor-remote.sh を kubectl でも動き、失敗しても既存のファイルを壊さない形に（raw 2026-12-01-gateway-api-1.7）。
+- 2026-12-01: cert-manager と kube-prometheus-stack のチャートを OCI（OCIRepository＋chartRef）に移行。cluster-status.ps1 の Job の Pod の誤検知を直した（raw 2026-12-01-gateway-api-1.7）。

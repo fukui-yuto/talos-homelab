@@ -149,7 +149,7 @@ M6〜M8 は興味に応じて順番を入れ替えてよい。M7 は M1 のあ�
 - [x] user namespaces（1.36 GA）（2026-12-01: Talos の sysctl `user.max_user_namespaces=0` が原因で「no space left on device」。`talos/patches/user-namespaces.yaml` で再起動なしに解決。[Wiki](../.claude/wiki/patterns/talos-user-namespaces-sysctl.md)）
 - [x] HPA の 0 台への縮小（1.37 Beta）（2026-12-01: 既定で有効。CPU だけだと拒否される。External メトリクスとアダプターが要る。0 台になるところまでは未実施）
 - [x] Gateway API 1.6（2026-12-01: ListenerSet と TCPRoute が Cilium 1.20.5 で動いた。ListenerSet は Gateway の `allowedListeners` が先に要る。[Wiki](../.claude/wiki/patterns/gateway-listenerset-experiment.md)。ExternalAuth は試していない（HTTPRoute の ExternalAuth フィルターは Gateway API の experimental チャネルにしか無く、このクラスタは standard チャネルの CRD。試すにはクラスタ全体の CRD を experimental に替える必要があるため見送った））
-- [x] Flux の OCI（2026-12-01: `OCIRepository` ＋ `chartRef` で約45秒で動いた。本番のチャートの OCI への移行は未実施。候補は cert-manager と kube-prometheus-stack）
+- [x] Flux の OCI（2026-12-01: `OCIRepository` ＋ `chartRef` で約45秒で動いた。本番の cert-manager と kube-prometheus-stack も 2026-12-01 に移行した。HelmRelease の `chart.spec` を `chartRef` に替えると、同じリリースのまま Helm upgrade され、古い HelmChart は自動で消えた）
 - [x] Flux Operator と ResourceSet（任意）（2026-12-01: Operator 0.63.1 を別 namespace に helm で入れ、FluxInstance は作らず ResourceSet だけ試した。inputs 2件から Namespace と ConfigMap を生成、input を消すと prune、ResourceSet を消すと全部 prune。既存の Flux 15 段は前後で Ready のまま。Operator と CRD は消した。[Wiki](../.claude/wiki/patterns/flux-operator-resourceset.md)。本番の移行はしない）
 - [x] DRA（任意）（2026-12-01: `dra-example-driver` 0.5.0 の偽の GPU を ResourceClaim で割り当てて Pod から見えた。後始末で ResourceSlice を手で消す必要があった）
 

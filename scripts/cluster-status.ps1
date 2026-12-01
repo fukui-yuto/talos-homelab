@@ -116,6 +116,10 @@ if ($kubeOk) {
     $states = @($p.status.initContainerStatuses) + @($p.status.containerStatuses) | Where-Object { $_ }
     $waiting = $states | Where-Object { $_.state.waiting } | ForEach-Object { $_.state.waiting.reason } | Select-Object -Unique
     $notReady = @($p.status.containerStatuses | Where-Object { $_ -and -not $_.ready }).Count
+    # Job の Pod（Trivy の走査など）は、動いている間は終わったコンテナが未 Ready になる。
+    # 待ち（ImagePullBackOff など）が無く Running なら正常とみなす（ダッシュボードと同じ扱い）。
+    $isJob = @($p.metadata.ownerReferences | Where-Object { $_.kind -eq 'Job' }).Count -gt 0
+    if ($isJob -and $phase -eq 'Running' -and -not $waiting) { $notReady = 0 }
     if ($phase -ne 'Running' -or $notReady -gt 0) {
       $why = if ($waiting) { $waiting -join ',' } else { "phase=$phase、未 Ready のコンテナ $notReady" }
       $podBad += "$id $why（$(Format-Age ([datetime]$p.metadata.creationTimestamp)) 前に作成）"

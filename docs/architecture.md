@@ -228,7 +228,7 @@ Pod Security の値は各 `namespace.yaml` のラベルが正で、特権が要�
 |---|---|---|
 | GitOps | Flux 2.10.1。`kubernetes/clusters/homelab/` が入口（3.3 の図） | ✅ |
 | 外部マニフェスト | Flux が GitHub から取りに行くと取得で固まった。`scripts/vendor-remote.sh` で `vendor/` に取り込む（Gateway API の CRD・local-path） | ✅ |
-| チャートの取得 | HelmRepository。OCI（`OCIRepository` ＋ `chartRef`）は実験で動いた。cert-manager と kube-prometheus-stack は移行の候補（未実施） | ✅ / 🔜 |
+| チャートの取得 | cert-manager と kube-prometheus-stack は公式の OCI（`OCIRepository` の `ref.tag` ＋ `chartRef`、2026-12-01 に移行）。それ以外は HelmRepository（Cilium は CNI の根幹なので急がない。metrics-server・headlamp は OCI 配布が無い） | ✅ |
 | 通知 | Flux の Provider/Alert（v1）と Alertmanager の receiver。送り先は今はクラスタ内の受け口で、Discord への切り替えは `scripts/set-discord-webhook.ps1`（[runbook 10.2](runbook.md#102-通知を-discord-に切り替える)） | ✅（切替はユーザーの操作） |
 | 版の更新 | Renovate を GitHub Actions で自前実行（毎週）。公開から7日未満の版は待つ（`minimumReleaseAge`）。Actions の `GITHUB_TOKEN` の PR では他の workflow が自動で走らない | ✅ |
 | 鍵 | Flux は読み取り専用の Deploy Key（自前の SSH 鍵。PAT を使わない） | ✅ |
@@ -429,12 +429,11 @@ M1 の決定は [design.md](design.md#決定事項理由つき)。ここでは�
 
 | 項目 | 内容 | 時期 |
 |---|---|---|
-| Renovate の Dependency Dashboard | 動作の確認と、PR のマージ→反映 | push が落ち着いたとき |
+| Renovate の Dependency Dashboard | 済（M2-1。PR のマージ→反映まで確かめた） | — |
 | Discord への切り替え | Webhook を作り `scripts/set-discord-webhook.ps1` | ユーザーの操作 |
 | Tailscale（M6） | OAuth クライアントの作成と、実機への導入 | ユーザーの操作 |
 | データ込みの作り直し訓練（M5-3） | 済（2026-12-01、約20分半） | — |
-| チャートの OCI への移行 | cert-manager・kube-prometheus-stack が候補 | 余裕のあるとき |
-| Flux Operator・ExternalAuth | 未実施 | 任意 |
+| Flux Operator・ExternalAuth | Flux Operator は ResourceSet だけ試して済。ExternalAuth は experimental チャネルが要るため見送り | — |
 | Trivy の Critical 1件 | libxml2 の修正版待ち | 継続 |
 
 ## 9. 部品と版
