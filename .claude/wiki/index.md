@@ -23,6 +23,7 @@ WikiSkillループ: raw/（生ログ）→ patterns/（パターン）→ ../ski
 | [kagent-small-model](patterns/kagent-small-model.md) | 失敗 | kagent に調査を頼むと1質問に4〜8分かかり答えも浅い | CPU の 4B モデルはエージェントのプロンプトとツール呼び出しに耐えない | 実測して外した（kagent・内蔵 PostgreSQL・MCP を削除） |
 | [renovate-actions-repository-changed](patterns/renovate-actions-repository-changed.md) | 失敗 | Actions の Renovate が repository-changed で中断し、PR も Issue もできない | 実は commit status の権限（statuses: write）不足。Renovate がそれを repository-changed と報告する | permissions に statuses: write。調べるときは logLevel=debug で手動実行 |
 | [flux-operator-resourceset](patterns/flux-operator-resourceset.md) | 実験 | Flux Operator を今の bootstrap 方式の Flux に干渉させずに試したい | FluxInstance を作ると既存の Flux を管理下に置く | 別 namespace に入れ FluxInstance は作らず ResourceSet だけ試す。CRD は手で消す |
+| [flux-chartref-migration](patterns/flux-chartref-migration.md) | 手順 | HelmRelease を OCI（chartRef）に替えたい。dry-run が「either chart or chartRef must be set」 | クライアント側の apply は既存の chart を消さない | server-side apply（kustomize-controller）で dry-run。版は据え置きで替える |
 
 ## 生ログ（raw/）
 
