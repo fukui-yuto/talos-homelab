@@ -59,7 +59,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: coredns
-          image: registry.k8s.io/coredns/coredns:v1.14.7
+          image: registry.k8s.io/coredns/coredns:v1.14.7@sha256:7efd3c635b03efd68c4e8398fc45f0d993d0e9ab016f72c1cefb0fd6d01aa286
           args: ["-conf", "/etc/coredns/Corefile"]
           ports:
             # 非 root で 53 番に束縛できないので、Pod は 1053 で待ち受け、Service が 53 に見せる
