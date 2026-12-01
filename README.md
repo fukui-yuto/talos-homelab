@@ -12,6 +12,9 @@
 - **AI 連携**: 読み取り専用の MCP サーバーで、Claude からクラスタを調べられます。CPU の Ollama も測りました。
 - **作り直し**: ノードを消してから全部が元どおりに動くまで約20分。アプリのデータ（PVC と PostgreSQL）も S3 から戻ることを通しで確かめた（M5-3、データ込みで約20分半）。
 
+> **初めての人へ**: Kubernetes は、コンテナのアプリを「こう動いていてほしい」と書いた状態に保つ仕組みです。このリポジトリでは、その書いた内容をすべて Git に置き、クラスタの中の Flux が自動で反映します（GitOps）。
+> 読む順番、自分の環境で動かすときに替える値は [docs/getting-started.md](docs/getting-started.md) に、知らない言葉は [docs/glossary.md](docs/glossary.md)（用語集）にまとめています。
+
 ## 全体像
 
 ```mermaid
@@ -153,6 +156,8 @@ flowchart LR
 
 | 文書 | 内容 |
 |---|---|
+| [docs/getting-started.md](docs/getting-started.md) | **最初に読む**。読む順番、用意するもの、自分の環境で動かすときに替える値 |
+| [docs/glossary.md](docs/glossary.md) | 用語集（Talos・Flux・SOPS・VAP/MAP・OBI など） |
 | [docs/architecture.md](docs/architecture.md) | **最終構成の仕様**（Flux の段の図、名前空間、観測・守り・バックアップの構成、決定事項、版の一覧） |
 | [docs/roadmap.md](docs/roadmap.md) | 学ぶこと（2026年の動向）と、各作業の結果・完了の条件（外したもの・未完了も正直に書いてある） |
 | [docs/design.md](docs/design.md) | マイルストーン1（基盤）の仕様と実装の手順 |
@@ -165,7 +170,7 @@ flowchart LR
 ## ディレクトリ
 
 ```
-docs/                       仕様・ロードマップ・手順書・機材メモ
+docs/                       はじめに・用語集・仕様・ロードマップ・手順書・機材メモ
 talos/                      Image Factory のスキーマ、machine config のパッチ、暗号化した秘密
 kubernetes/clusters/        Flux の入口（段ごとの Kustomization）
 kubernetes/infrastructure/  CNI・ストレージ・証明書・Gateway など基盤

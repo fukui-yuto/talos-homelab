@@ -47,3 +47,4 @@ WikiSkillループ: raw/（生ログ）→ patterns/（パターン）→ ../ski
 | 2026-12-01 | [cve](raw/2026-12-01-cve.md) | M4-5: CNPG イメージの脆弱性の比較と minimal への切り替え |
 | 2026-12-01 | [finish](raw/2026-12-01-finish.md) | 取りまとめと仕上げ（vendor 化の残り、ダッシュボードの誤検知、Renovate の権限） |
 | 2026-12-01 | [gateway-api-1.7](raw/2026-12-01-gateway-api-1.7.md) | Gateway API v1.7.0 への更新、vendor-remote.sh の直し、チャートの OCI 移行 |
+| 2026-12-01 | [docs-beginner](raw/2026-12-01-docs-beginner.md) | 初心者向けの文書（getting-started・用語集・README の案内） |
