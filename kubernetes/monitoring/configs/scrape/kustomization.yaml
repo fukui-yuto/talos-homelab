@@ -5,3 +5,4 @@ kind: Kustomization
 resources:
   - flux-podmonitor.yaml
   - cilium-servicemonitors.yaml
+  - data-monitors.yaml

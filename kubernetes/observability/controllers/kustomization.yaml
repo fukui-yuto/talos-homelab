@@ -4,6 +4,7 @@ resources:
   - namespace.yaml
   - helmrepository.yaml
   - loki.yaml
+  - loki-rules.yaml
   - alloy.yaml
   - tempo.yaml
   - obi.yaml

@@ -1,0 +1,41 @@
+# Velero と CloudNativePG（Barman Cloud プラグイン含む）の metrics を取る。
+# チャート側の monitor（Velero の metrics.serviceMonitor、CNPG の monitoring.enablePodMonitor）を使わないのは、
+# data は監視より前の段で入り、その時点では ServiceMonitor / PodMonitor の CRD がまだ無いため（cert-manager と同じ）。
+---
+# Velero のサーバー（Service velero、ポート http-monitoring=8085）。
+# velero_backup_last_successful_timestamp{schedule=...} などが取れる。
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: velero
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - velero
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: velero
+      app.kubernetes.io/instance: velero
+  endpoints:
+    - port: http-monitoring
+      interval: 60s
+---
+# CNPG のデータベース Pod（instance manager の metrics、ポート metrics=9187）。
+# cnpg_pg_stat_archiver_*（WAL のアーカイブ）と、プラグイン方式のバックアップの時刻
+# barman_cloud_cloudnative_pg_io_last_available_backup_timestamp が取れる
+# （コア版の cnpg_collector_last_available_backup_timestamp は非推奨で、プラグイン方式では 0 のまま）。
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: cnpg-clusters
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    any: true
+  selector:
+    matchLabels:
+      cnpg.io/podRole: instance
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 60s
