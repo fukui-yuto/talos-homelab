@@ -399,7 +399,7 @@ externalClusters:
 - 読み書きは匿名（LAN 内だけ。通知に秘密を載せない）。信頼できない機器が LAN に増えたら `deny-all` とトークンに替える。
 - **スマホ**: CA（`homelab-root-ca`）を入れる → ntfy アプリでサーバーに `https://ntfy.home.arpa` を指定 → 4つのトピックを購読。Android はアプリの電池の最適化を外す。家の Wi-Fi の外では届かない（戻ると72時間分を受け取る）。
 - **PC から送る・読む**: `curl.exe --ssl-no-revoke --cacert $HOME\.talos-homelab\homelab-root-ca.crt --resolve ntfy.home.arpa:443:192.168.210.240 -d "本文" https://ntfy.home.arpa/homelab-alerts`。読むのは `.../homelab-alerts/json?poll=1&since=1h`。CA のファイルは `kubectl -n cert-manager get secret homelab-root-ca -o jsonpath='{.data.ca\.crt}'` を base64 で戻して作る（公開鍵だけ）。
-- **通しの確認**（2026-12-01 に4経路とも届くことを確かめた）: Alertmanager は `kubectl -n monitoring exec alertmanager-kube-prometheus-stack-alertmanager-0 -c alertmanager -- amtool alert add テスト名 severity=warning --alertmanager.url=http://localhost:9093`。Flux は存在しないパスを指す Kustomization を一時的に作る（届いたら消す）。Loki の ruler は ConfigMap `loki-rules` に一時的なルールを足す（Flux が次の同期で消す）。
+- **通しの確認**（2026-12-01 に4経路とも届くことを確かめた）: Alertmanager は `kubectl -n monitoring exec alertmanager-kube-prometheus-stack-alertmanager-0 -c alertmanager -- amtool alert add テスト名 severity=warning --alertmanager.url=http://localhost:9093`。Flux は存在しないパスを指す Kustomization を一時的に作る（届いたら消す）。Loki の ruler は ConfigMap `loki-rules` に一時的なルールを足す（Flux が次の同期で消す）。Prometheus のルールは、本番と同じ式で閾値だけ下げた PrometheusRule を kubectl で一時的に入れ、届いたら消す（Git には入れない）。
 - Flux の Alert は、HelmRelease を **namespace ごと**に書く必要がある（`name: "*"` は Alert と同じ namespace だけ）。HelmRelease を置く namespace を増やしたら `flux-notify.yaml` にも足す。
 - Alertmanager は `alertmanager.config` を丸ごと置き換える（既定の inhibit_rules も書き直している）。
 
