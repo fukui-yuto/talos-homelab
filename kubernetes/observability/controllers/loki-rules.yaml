@@ -1,0 +1,34 @@
+# Loki の ruler が評価するルール（LogQL のアラート）。送り先は Alertmanager（loki.yaml の rulerConfig）。
+# 認証を使わない（auth_enabled: false）ので、テナントは fake。ルールの置き場は /var/loki/rules/fake。
+# kernel のログは Alloy が service="kernel" で入れている（Talos の KmsgLogConfig。alloy.yaml）。
+# 本文は「kern:    info: [時刻]: nvme nvme0: ...」または「nvme nvme0: ...」の形で入るので、本文の一致で拾う。
+# 背景: この SSD（Crucial P2）は WRITE_ZEROES のタイムアウトで XFS が壊れたことがある（Wiki: crucial-p2-write-zeroes）。
+# HelmRelease と同じ段（controllers）に置く: configs の段だと、ConfigMap を待つ Loki の Pod と循環して止まるため。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: loki-rules
+  namespace: observability
+data:
+  kernel.yaml: |
+    groups:
+      - name: homelab.kernel
+        rules:
+          - alert: NvmeKernelError
+            expr: |
+              sum(count_over_time({service="kernel"} |~ "(?i)nvme.*(timeout|timed out|abort|reset|i/o error|controller is down|disabling|dead|write.?zeroes|failed|error)" [5m])) > 0
+            for: 0m
+            labels:
+              severity: critical
+            annotations:
+              summary: "kernel のログに NVMe のエラー（タイムアウト・リセットなど）が出た"
+              description: "直近5分に {{ $value }} 行。Grafana の Explore で {service=\"kernel\"} |~ \"(?i)nvme\" を見る。talosctl dmesg でも確かめる。XFS が壊れる前兆のことがある。"
+          - alert: DiskIoOrFilesystemKernelError
+            expr: |
+              sum(count_over_time({service="kernel"} |~ "(?i)(blk_update_request: i/o error|buffer i/o error|xfs.*(corrupt|metadata i/o error|shutdown|i/o error))" [5m])) > 0
+            for: 0m
+            labels:
+              severity: critical
+            annotations:
+              summary: "kernel のログにディスク I/O エラーまたはファイルシステムのエラーが出た"
+              description: "直近5分に {{ $value }} 行。Grafana の Explore で {service=\"kernel\"} を見る。"

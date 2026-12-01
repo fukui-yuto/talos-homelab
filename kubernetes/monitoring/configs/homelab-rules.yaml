@@ -58,3 +58,82 @@ spec:
           annotations:
             summary: "証明書 {{ $labels.namespace }}/{{ $labels.name }} の期限が14日を切った"
             description: "残り {{ $value | humanizeDuration }}。更新に失敗している。cert-manager のログを見る。"
+    # Velero: スケジュール sample-daily（毎日 20:30 JST = 11:30 UTC）。26 時間 = 24 時間 + 2 時間の余裕。
+    # メトリクスは Velero の Service（scrape/data-monitors.yaml の ServiceMonitor）から取る。
+    - name: homelab.velero
+      rules:
+        - alert: VeleroBackupStale
+          expr: time() - velero_backup_last_successful_timestamp{schedule="sample-daily"} > 26 * 3600
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Velero のスケジュール {{ $labels.schedule }} の最後の成功が26時間より前"
+            description: "最後の成功から {{ $value | humanizeDuration }}。kubectl -n velero get backups で状態を、velero の Pod のログと BackupStorageLocation（PC の rclone）を確かめる。"
+        - alert: VeleroBackupMetricsAbsent
+          expr: absent(velero_backup_last_successful_timestamp{schedule="sample-daily"})
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Velero の sample-daily のバックアップの metrics が見えない"
+            description: "一度も成功していないか、metrics が取れていない。ServiceMonitor velero（monitoring）と velero の Pod を確かめる。"
+        - alert: VeleroBackupFailed
+          expr: |
+            velero_backup_last_status{schedule!=""} == 0
+            or
+            sum by (schedule) (
+              increase(velero_backup_failure_total{schedule!=""}[1h])
+              + increase(velero_backup_partial_failure_total{schedule!=""}[1h])
+            ) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Velero のバックアップ（{{ $labels.schedule }}）が失敗または部分失敗した"
+            description: "kubectl -n velero get backups と velero backup describe <名前> --details（または Pod のログ）で理由を見る。"
+    # CloudNativePG: Barman Cloud プラグイン方式（バックアップは毎日 20:00 JST = 11:00 UTC）。
+    # プラグイン方式では cnpg_collector_last_available_backup_timestamp（非推奨）は 0 のままで、
+    # 代わりに barman_cloud_cloudnative_pg_io_* が出る。WAL のアーカイブは cnpg_pg_stat_archiver_*（PostgreSQL 由来）。
+    - name: homelab.cnpg
+      rules:
+        - alert: CNPGWalArchiveFailing
+          expr: cnpg_pg_stat_archiver_last_failed_time > cnpg_pg_stat_archiver_last_archived_time
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "CNPG {{ $labels.namespace }}/{{ $labels.pod }} の WAL のアーカイブが失敗している"
+            description: "最後の失敗が最後の成功より新しい。WAL が溜まって PVC が埋まる前に、plugin-barman-cloud と ObjectStore の S3（PC の rclone）、Pod のプラグインのログを見る。"
+        - alert: CNPGWalArchiveBacklog
+          expr: cnpg_collector_pg_wal_archive_status{value="ready"} > 20
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG {{ $labels.namespace }}/{{ $labels.pod }} にアーカイブ待ちの WAL が {{ $value }} 個溜まっている"
+            description: "アーカイブが追いついていない。送り先（S3）が止まっていないか確かめる。"
+        - alert: CNPGBackupStale
+          expr: time() - barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 26 * 3600
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG {{ $labels.namespace }}/{{ $labels.pod }} の最後のバックアップが26時間より前（または一度も無い）"
+            description: "kubectl get backups.postgresql.cnpg.io -A と ScheduledBackup を確かめる。"
+        - alert: CNPGBackupFailed
+          expr: barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp > barman_cloud_cloudnative_pg_io_last_available_backup_timestamp
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG {{ $labels.namespace }}/{{ $labels.pod }} の最後のバックアップが失敗した"
+            description: "kubectl -n {{ $labels.namespace }} describe backups.postgresql.cnpg.io で理由を見る。次の成功で消える。"
+        - alert: CNPGMetricsAbsent
+          expr: absent(cnpg_pg_stat_archiver_last_archived_time)
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG の metrics が取れていない"
+            description: "WAL とバックアップを見張れない。PodMonitor cnpg-clusters（monitoring）と DB の Pod を確かめる。"
