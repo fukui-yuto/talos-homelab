@@ -1,13 +1,14 @@
 # Flux の通知（notification-controller）。Provider は送り先、Alert は「何を送るか」。
-# 送り先はクラスタ内のテスト用の受け口（sink）。届いた通知は kubectl -n notifications logs deploy/webhook-sink で見る。
+# 送り先はクラスタ内の ntfy（スマホに届く）。Flux に ntfy 用の Provider の種類は無い（v1 の type 一覧で確認）ので
+# generic で送り、ntfy 側のテンプレート flux.yml（ntfy/ntfy.yaml の ConfigMap）で JSON を読める形にする（?template=flux）。
 apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Provider
 metadata:
-  name: sink
+  name: ntfy
   namespace: flux-system
 spec:
   type: generic
-  address: http://webhook-sink.notifications.svc:8080/cgi-bin/hook.cgi
+  address: http://ntfy.notifications.svc/homelab-flux?template=flux
 ---
 # 失敗（error）だけ通知する。解決の通知（Kustomization が Ready に戻ったときの info）は
 # eventSeverity: info にすると届くが、毎回の同期の通知で騒がしくなるので今は error のみ。
@@ -18,7 +19,7 @@ metadata:
   namespace: flux-system
 spec:
   providerRef:
-    name: sink
+    name: ntfy
   eventSeverity: error
   eventSources:
     - kind: GitRepository

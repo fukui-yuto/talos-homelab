@@ -1,0 +1,61 @@
+# notifications 名前空間の通信の既定拒否（Headlamp・sample と同じ方式）。CiliumNetworkPolicy。
+# 許す:
+#   入口 Gateway の Envoy（ingress）→ 8080/TCP。スマホ・PC のバックアップスクリプトは Gateway 経由で来る。
+#   入口 kubelet のプローブ（host）→ 8080/TCP。
+#   入口 クラスタ内の送り元 → 8080/TCP: Alertmanager（monitoring）、Flux の notification-controller（flux-system）、Gatus（gatus）。
+#   出口 kube-dns（53）だけ。ntfy は外部の中継（upstream）を使わないので外へは出ない。
+# 落ちた通信の見方: hubble observe --namespace notifications --verdict DROPPED
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: default-deny
+  namespace: notifications
+spec:
+  description: "notifications 名前空間の全 Pod を ingress・egress とも既定拒否にする"
+  endpointSelector: {}
+  ingress:
+    - {}
+  egress:
+    - {}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ntfy
+  namespace: notifications
+spec:
+  description: "ntfy に必要な通信だけを許す"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: ntfy
+  ingress:
+    - fromEntities:
+        - ingress
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            k8s:app.kubernetes.io/name: alertmanager
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-system
+            k8s:app: notification-controller
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: gatus
+            k8s:app: gatus
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY

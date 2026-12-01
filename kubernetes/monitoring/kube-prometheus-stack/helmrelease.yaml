@@ -64,7 +64,8 @@ spec:
                   storage: 20Gi
 
     alertmanager:
-      # 通知の振り分け（M2-2）。送り先はクラスタ内の受け口 sink（kubectl -n notifications logs deploy/webhook-sink で見る）。
+      # 通知の振り分け（M2-2）。送り先はクラスタ内の ntfy のトピック homelab-alerts（スマホに届く）。
+      # ntfy 組み込みのテンプレート alertmanager（?template=alertmanager）が Alertmanager の JSON を読める形にする。
       # Watchdog（常に鳴る死活監視）と InfoInhibitor は 'null' に捨てる。
       config:
         global:
@@ -92,16 +93,16 @@ spec:
           group_wait: 30s
           group_interval: 5m
           repeat_interval: 12h
-          receiver: sink
+          receiver: ntfy
           routes:
             - receiver: 'null'
               matchers:
                 - alertname =~ "InfoInhibitor|Watchdog"
         receivers:
           - name: 'null'
-          - name: sink
+          - name: ntfy
             webhook_configs:
-              - url: http://webhook-sink.notifications.svc:8080/cgi-bin/hook.cgi
+              - url: http://ntfy.notifications.svc/homelab-alerts?template=alertmanager
                 send_resolved: true
       alertmanagerSpec:
         resources:

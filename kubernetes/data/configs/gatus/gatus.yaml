@@ -15,6 +15,18 @@ data:
       port: 8080
     ui:
       title: homelab 死活監視
+    # 通知: クラスタ内の ntfy のトピック homelab-status へ（Gatus 組み込みの ntfy アラート）。
+    # 3 回続けて失敗したら通知し、2 回続けて成功したら復旧を通知する。各 endpoint に alerts: - type: ntfy が要る。
+    alerting:
+      ntfy:
+        topic: homelab-status
+        url: http://ntfy.notifications.svc
+        priority: 4
+        default-alert:
+          enabled: true
+          failure-threshold: 3
+          success-threshold: 2
+          send-on-resolved: true
     endpoints:
       - name: Kubernetes API
         group: クラスタ
@@ -25,6 +37,8 @@ data:
           insecure: true
         conditions:
           - "[STATUS] == 200"
+        alerts:
+          - type: ntfy
       - name: バックアップ先の S3（PC）
         group: バックアップ
         # 鍵なしで呼ぶと 403 が返る。これは rclone が生きている印（PC が寝ていると繋がらず失敗する）
@@ -32,12 +46,17 @@ data:
         interval: 5m
         conditions:
           - "[STATUS] == 403"
+        # PC が寝ていると失敗する。5 分間隔 × 3 回（15 分）続いたときだけ通知する
+        alerts:
+          - type: ntfy
       - name: インターネット
         group: 外部
         url: https://www.cloudflare.com/cdn-cgi/trace
         interval: 5m
         conditions:
           - "[STATUS] == 200"
+        alerts:
+          - type: ntfy
 ---
 apiVersion: apps/v1
 kind: Deployment

@@ -1,0 +1,169 @@
+# ntfy（スマホへのプッシュ通知）。クラスタ内で完結させる（外部の SaaS は使わない）。
+# 版: v2.38.1（2026-11-16 公開。メッセージのテンプレート機能の DoS を直したセキュリティ版。
+#      最新の v2.38.3 は 2026-11-27 公開で 7 日未満のため見送り）。タグ + ダイジェストで固定。
+# 公開: https://ntfy.home.arpa（家の LAN だけ。Gateway 経由）。クラスタ内の送り元は http://ntfy.notifications.svc（80 番）。
+# トピック（送り先）: homelab-alerts（Alertmanager）、homelab-flux（Flux）、homelab-status（Gatus）、
+#                     homelab-backup（Windows の PC のバックアップスクリプト）。
+#
+# 認証なし（匿名で読み書き）にしている理由:
+#   - LAN の中だけで使い、外には出さない（Tailscale 等も無し）。書き込めるのは家の LAN の機器だけ。
+#   - 通知の中身はホームラボの状態（アラート名・Pod 名）で、秘密情報は載せない。
+#   - 認証を足すと、各送り元（Alertmanager・Flux・Gatus・PC）にトークンの Secret（SOPS）を配る手間が増える。
+#   LAN に信頼できない機器が増えたら auth-default-access: deny-all とトークンに替える。
+#
+# Flux の通知は generic の Provider で JSON が届くため、ntfy のテンプレート（flux.yml）で読める形にする。
+# Alertmanager は ntfy 組み込みのテンプレート alertmanager を使う（?template=alertmanager）。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ntfy-templates
+  namespace: notifications
+data:
+  # Flux notification-controller の generic Provider が送る Event の JSON（involvedObject・severity・reason・message）を読める形にする
+  flux.yml: |
+    title: |
+      Flux {{ .severity }}: {{ .involvedObject.kind }} {{ .involvedObject.namespace }}/{{ .involvedObject.name }}
+    message: |
+      {{ .reason }}
+      {{ .message | trunc 800 }}
+    priority: |
+      {{ if eq .severity "error" }}4{{ else }}3{{ end }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ntfy-cache
+  namespace: notifications
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      # 通知のキャッシュ（SQLite）と既読の保持用。メッセージは小さいので 1Gi は十分（上限）
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ntfy
+  namespace: notifications
+  labels:
+    app.kubernetes.io/name: ntfy
+spec:
+  replicas: 1
+  # PVC は RWO・ノードは1台。更新時に2つ同時に動かさない
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ntfy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ntfy
+    spec:
+      # 基盤向け（PriorityClass homelab-infra）。障害の通知の入口なので、アプリより先に追い出されない
+      priorityClassName: homelab-infra
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ntfy
+          image: docker.io/binwiederhier/ntfy:v2.38.1@sha256:038da2be5e668fee6d36a62884eea48975e1b71c29a56964e5298c1b9165a573
+          args: ["serve"]
+          env:
+            - name: TZ
+              value: Asia/Tokyo
+            # スマホのアプリや通知の「開く」リンクが使う公開 URL
+            - name: NTFY_BASE_URL
+              value: https://ntfy.home.arpa
+            # 非 root で動かすため 80 番ではなく 8080 番
+            - name: NTFY_LISTEN_HTTP
+              value: ":8080"
+            # Gateway（Envoy）の後ろ。X-Forwarded-For から送り元の IP を取る
+            - name: NTFY_BEHIND_PROXY
+              value: "true"
+            - name: NTFY_CACHE_FILE
+              value: /var/cache/ntfy/cache.db
+            # スマホが圏外・オフラインの間に溜まった通知を、つながったときに受け取れる期間
+            - name: NTFY_CACHE_DURATION
+              value: 72h
+            # 認証なし（匿名で読み書き）。理由は先頭のコメント。明示しておく
+            - name: NTFY_AUTH_DEFAULT_ACCESS
+              value: read-write
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /v1/health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /v1/health
+              port: http
+            initialDelaySeconds: 10
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: cache
+              mountPath: /var/cache/ntfy
+            - name: templates
+              mountPath: /etc/ntfy/templates
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: cache
+          persistentVolumeClaim:
+            claimName: ntfy-cache
+        - name: templates
+          configMap:
+            name: ntfy-templates
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ntfy
+  namespace: notifications
+spec:
+  selector:
+    app.kubernetes.io/name: ntfy
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ntfy
+  namespace: notifications
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - ntfy.home.arpa
+  rules:
+    - backendRefs:
+        - name: ntfy
+          port: 80
