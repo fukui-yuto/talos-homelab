@@ -393,7 +393,7 @@ externalClusters:
 - リポジトリ設定「Actions が PR を作成・承認できる」を有効にしてある（`gh api -X PUT repos/<repo>/actions/permissions/workflow` を `--input` の JSON で送る。`-F` だと反映されなかった）。
 - `repository-changed` で中断して PR も Issue も作らない（workflow は成功扱い）ときは、まず手動実行で `logLevel=debug` を選んでログを見る。実行中に main が動いた場合のほか、**権限不足（`integration-unauthorized`）もこの名前で報告される**。permissions に `statuses: write` が要る（2026-12-01 に足した）。
 - PR の確かめ方: `GITHUB_TOKEN` の PR では CI が走らないので、ブランチを手元に取って `bash scripts/validate-manifests.sh` → マージ → `flux reconcile ks <段> --with-source` で反映を見る（2026-12-01、PR #2 で確認）。
-- `scripts/vendor-remote.sh` の版を上げる PR（例: Gateway API）は、Renovate が版の行だけを変えるので、ブランチでスクリプトを実行して `vendor/` の差分を足してからマージする（CI の取り込み忘れの検査で落ちる）。Gateway API は Cilium が対応している版か、Cilium のリリースノートで先に確かめる。
+- `scripts/vendor-remote.sh` の版を上げる PR（例: Gateway API）は、Renovate が版の行だけを変えるので、ブランチでスクリプトを実行して `vendor/` の差分を足してからマージする（CI の取り込み忘れの検査で落ちる）。Gateway API は Cilium が対応している版か、Cilium のリリースノートで先に確かめる。確かめ方の例（2026-12-01 の v1.7.0）: ① クラスタの CRD の `status.storedVersions` がすべて新しい CRD にも残るか（消えると適用が失敗する） ② Cilium がビルドに使った版（`gh api repos/cilium/cilium/contents/go.mod?ref=<版>` の `sigs.k8s.io/gateway-api`） ③ リリースノートの Breaking Changes が standard チャネルに及ぶか。Cilium より新しい版でも①と③が問題なければ、新しい項目が無視されるだけで動く。
 - 外部マニフェスト（Gateway API の CRD）は `vendor/` に取り込み済み。`scripts/vendor-remote.sh` の版の行を Renovate が書き換え、CI が取り込み忘れを落とす。
 
 ### 10.4 ポリシーのラベル

@@ -9,7 +9,7 @@
 # Renovate は下の版の行だけを書き換える。CI（validate.yml）がこのスクリプトを実行して
 # 差分が出ないかを確かめるので、実行し忘れた PR は CI で落ちる。
 #
-# 使い方: bash scripts/vendor-remote.sh   （kustomize と curl が要る）
+# 使い方: bash scripts/vendor-remote.sh   （curl と、kustomize か kubectl が要る）
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -24,20 +24,34 @@ header() {
   printf '# このファイルは scripts/vendor-remote.sh が作る。手で編集しない。\n# 取得元: %s\n' "$1"
 }
 
+# kustomize が無ければ kubectl に内蔵の kustomize を使う（Windows の PC には kubectl だけのことがある）。
+kbuild() {
+  if command -v kustomize >/dev/null 2>&1; then kustomize build "$1"; else kubectl kustomize "$1"; fi
+}
+
+# 取得に失敗したとき既存のファイルを壊さないよう、一時ファイルに書いてから置き換える
+# （2026-12-01: kustomize が無くて途中で止まり、ヘッダーだけのファイルが残った）。
+fetch_curl() { header "$1"; curl -fsSL --retry 3 "$1"; }
+fetch_kustomize() { header "$1"; kbuild "$1"; }
+write() {
+  local dst=$1; shift
+  if "$@" > "$dst.tmp"; then mv "$dst.tmp" "$dst"; else rm -f "$dst.tmp"; echo "取得に失敗: $dst" >&2; exit 1; fi
+}
+
 lp_dir=kubernetes/infrastructure/controllers/local-path/vendor
 lp_src="github.com/rancher/local-path-provisioner/deploy?ref=${LOCAL_PATH_PROVISIONER_VERSION}"
 mkdir -p "$lp_dir"
-{ header "$lp_src"; kustomize build "$lp_src"; } > "$lp_dir/local-path-storage.yaml"
+write "$lp_dir/local-path-storage.yaml" fetch_kustomize "$lp_src"
 
 ap_dir=kubernetes/infrastructure/controllers/metrics-server/vendor
 ap_src="https://raw.githubusercontent.com/alex1989hu/kubelet-serving-cert-approver/${KUBELET_SERVING_CERT_APPROVER_VERSION}/deploy/standalone-install.yaml"
 mkdir -p "$ap_dir"
-{ header "$ap_src"; curl -fsSL --retry 3 "$ap_src"; } > "$ap_dir/kubelet-serving-cert-approver.yaml"
+write "$ap_dir/kubelet-serving-cert-approver.yaml" fetch_curl "$ap_src"
 
 # Gateway API の CRD（standard チャネル）。Cilium の版が求める版に合わせる。
 gw_dir=kubernetes/infrastructure/controllers/gateway-api/vendor
 gw_src="https://github.com/kubernetes-sigs/gateway-api/releases/download/${GATEWAY_API_VERSION}/standard-install.yaml"
 mkdir -p "$gw_dir"
-{ header "$gw_src"; curl -fsSL --retry 3 "$gw_src"; } > "$gw_dir/standard-install.yaml"
+write "$gw_dir/standard-install.yaml" fetch_curl "$gw_src"
 
 echo "取り込みました: $lp_dir/local-path-storage.yaml, $ap_dir/kubelet-serving-cert-approver.yaml, $gw_dir/standard-install.yaml"

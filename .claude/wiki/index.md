@@ -45,3 +45,4 @@ WikiSkillループ: raw/（生ログ）→ patterns/（パターン）→ ../ski
 | 2026-12-01 | [lab2](raw/2026-12-01-lab2.md) | M7: Flux Operator と ResourceSet |
 | 2026-12-01 | [cve](raw/2026-12-01-cve.md) | M4-5: CNPG イメージの脆弱性の比較と minimal への切り替え |
 | 2026-12-01 | [finish](raw/2026-12-01-finish.md) | 取りまとめと仕上げ（vendor 化の残り、ダッシュボードの誤検知、Renovate の権限） |
+| 2026-12-01 | [gateway-api-1.7](raw/2026-12-01-gateway-api-1.7.md) | Gateway API v1.7.0 への更新と vendor-remote.sh の直し |

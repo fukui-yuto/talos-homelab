@@ -26,3 +26,4 @@
 - 2026-12-01: M5-3 データ込みの作り直しに成功（約20分半）。仕上げ: Gateway API の CRD も vendor 化、OBI の対象に Gatus、ダッシュボードの誤検知2件、Renovate の権限（パターン renovate-actions-repository-changed）で M2-1 完了（raw 2026-12-01-finish）。
 - 2026-12-01: M7 の残り。Flux Operator の ResourceSet を既存の Flux に干渉させずに試した（パターン flux-operator-resourceset）。ExternalAuth は experimental チャネルのため見送り。
 - 2026-12-01: M4-5 の残り。CNPG の全種類・OS で Critical（libxml2）は消えず修正待ち。Gatus の DB を minimal イメージにして High 以上を 98→73 に（raw 2026-12-01-cve）。
+- 2026-12-01: Renovate PR #1（Gateway API v1.7.0）をマージ。保存済みの CRD の版と Cilium のビルド版で互換を確かめた。vendor-remote.sh を kubectl でも動き、失敗しても既存のファイルを壊さない形に（raw 2026-12-01-gateway-api-1.7）。
