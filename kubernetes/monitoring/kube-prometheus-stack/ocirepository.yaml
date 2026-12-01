@@ -1,0 +1,18 @@
+# チャートを公式の OCI レジストリから取る（2026-12-01 に HelmRepository から移行）。
+# index.yaml を取らず、リビジョンにダイジェストが入るのでタグの書き換えに気づける。
+# 版を上げるのは ref.tag（Renovate の flux マネージャーが追う）。
+# 注意: chartRef では、values とチャートの版を同じコミットで変えると、helm-controller が
+# 先に古いチャートで新しい values を適用して一時的に失敗することがある。大きな版上げは分けて入れる。
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: kube-prometheus-stack
+  namespace: monitoring
+spec:
+  interval: 1h
+  url: oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack
+  ref:
+    tag: "93.9.0"
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy

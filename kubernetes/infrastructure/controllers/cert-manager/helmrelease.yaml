@@ -7,13 +7,10 @@ metadata:
 spec:
   interval: 30m
   releaseName: cert-manager
-  chart:
-    spec:
-      chart: cert-manager
-      version: v1.21.3
-      sourceRef:
-        kind: HelmRepository
-        name: jetstack
+  # チャートの版は ocirepository.yaml の ref.tag。
+  chartRef:
+    kind: OCIRepository
+    name: cert-manager
   values:
     crds:
       enabled: true
