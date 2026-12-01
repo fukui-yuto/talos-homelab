@@ -9,7 +9,29 @@
   "flux": {
     "managerFilePatterns": ["/^kubernetes/.+\\.ya?ml$/"]
   },
+  "kubernetes": {
+    "managerFilePatterns": ["/^kubernetes/.+\\.ya?ml$/"]
+  },
   "customManagers": [
+    {
+      "description": "HelmRelease の values にあるイメージの tag（tag: \"版@sha256:...\"）。直前の行の # renovate: depName=<イメージ> で名前を教える。版とダイジェストを一緒に更新する",
+      "customType": "regex",
+      "managerFilePatterns": ["/^kubernetes/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "# renovate: depName=(?<depName>\\S+)\\n\\s+tag: \"(?<currentValue>[^@\"\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "description": "CloudNativePG の imageName（repo:版@sha256:...）。kubernetes manager は image: 行しか見ないので別に拾う",
+      "customType": "regex",
+      "managerFilePatterns": ["/^kubernetes/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "imageName: (?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "loose"
+    },
     {
       "description": "scripts/vendor-remote.sh で取り込む外部マニフェスト（# renovate: の注記の次の行の版）。PR では版の行だけ変わるので、スクリプトを実行して vendor/ の差分も足す（足さないと CI が落ちる）",
       "customType": "regex",
@@ -79,6 +101,12 @@
       "matchFileNames": [".github/workflows/**"],
       "matchManagers": ["custom.regex"],
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "コンテナイメージは tag@sha256 の形で固定し、版とダイジェストを一緒に更新する（タグの書き換えによる供給網攻撃への備え）",
+      "matchDatasources": ["docker"],
+      "matchManagers": ["kubernetes", "custom.regex"],
+      "pinDigests": true
     },
     {
       "description": "GitHub Actions は commit SHA 固定を保つ",

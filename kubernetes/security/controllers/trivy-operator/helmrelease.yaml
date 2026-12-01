@@ -24,6 +24,7 @@ spec:
   values:
     image:
       # tag の後ろにダイジェストを付けると、タグが書き換えられても別のイメージは引かない。
+      # renovate: depName=ghcr.io/aquasecurity/trivy-operator
       tag: "0.36.1@sha256:05191a514247ae644dd5cc71306a94f44faff0a6a3fa817235911b911ecebcb9"
 
     # シングルノード（8 スレッド）なので、同時に走らせる scan Job は 1 つにする。
@@ -52,6 +53,7 @@ spec:
 
     trivy:
       image:
+        # renovate: depName=ghcr.io/aquasecurity/trivy
         tag: "0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c"
       # Standalone: scan Job ごとに脆弱性 DB を取りに行く。ClientServer（サーバー常駐 1GiB + PVC）よりメモリが軽いので、
       # 合計メモリ上限 3GiB の枠のために Standalone にした。Job は 1 つずつなので DB の取得は多くない。
