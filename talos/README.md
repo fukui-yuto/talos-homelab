@@ -8,7 +8,7 @@ winget で版を固定して入れた（2026-11-29）。公開から7日未満�
 
 | ツール | winget ID | 版 | 備考 |
 |---|---|---|---|
-| talosctl | `Sidero.talosctl` | 1.14.6 | 1.14.7 は公開から7日未満だったため1つ前に固定 |
+| talosctl | `Sidero.talosctl` | 1.14.7 | 1.14.7 は公開から7日未満だったため1つ前に固定 |
 | kubectl | `Kubernetes.kubectl` | 1.37.2 | talosctl 1.14.6 の既定の Kubernetes は 1.37.1 |
 | helm | `Helm.Helm` | 4.3.2 | |
 | flux | `FluxCD.Flux` | 2.10.1 | |
@@ -19,7 +19,7 @@ winget で版を固定して入れた（2026-11-29）。公開から7日未満�
 入れ直すとき:
 
 ```powershell
-winget install --id Sidero.talosctl --version 1.14.6 -e
+winget install --id Sidero.talosctl --version 1.14.7 -e
 winget install --id Kubernetes.kubectl --version 1.37.2 -e
 winget install --id Helm.Helm --version 4.3.2 -e
 winget install --id FluxCD.Flux --version 2.10.1 -e
@@ -41,7 +41,7 @@ winget install --id FiloSottile.age --version 1.3.2 -e
 - スキーマ: `schematic.yaml`（拡張: `siderolabs/amd-ucode`、`siderolabs/realtek-firmware`）
 - スキーマ ID: `f5e3fda117b518ffc3b0d59f4c3397744019620b524d40bb86fdbaeef738fca5`
 - ISO: https://factory.talos.dev/image/f5e3fda117b518ffc3b0d59f4c3397744019620b524d40bb86fdbaeef738fca5/v1.14.6/metal-amd64.iso
-- インストーラー: `factory.talos.dev/metal-installer/f5e3fda117b518ffc3b0d59f4c3397744019620b524d40bb86fdbaeef738fca5:v1.14.6`
+- インストーラー: `factory.talos.dev/metal-installer/f5e3fda117b518ffc3b0d59f4c3397744019620b524d40bb86fdbaeef738fca5:v1.14.7`
 
 Secure Boot は BIOS で無効にし、通常の ISO を使う（鍵の登録が要らず、作り直しが楽なため）。
 
