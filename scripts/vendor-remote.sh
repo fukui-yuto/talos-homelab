@@ -14,7 +14,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # renovate: datasource=github-tags depName=rancher/local-path-provisioner
-LOCAL_PATH_PROVISIONER_VERSION=v0.0.37
+LOCAL_PATH_PROVISIONER_VERSION=v0.0.38
 # renovate: datasource=github-tags depName=alex1989hu/kubelet-serving-cert-approver
 KUBELET_SERVING_CERT_APPROVER_VERSION=v0.12.1
 # renovate: datasource=github-releases depName=kubernetes-sigs/gateway-api
